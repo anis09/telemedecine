@@ -1,0 +1,145 @@
+{
+  "planHash": "818a5522b67be86c459b3d6f5735106ca98fbed5ff4a0e084572ccd27c1a685b",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-11-20T14:59:25.9534381Z",
+  "retryCount": 1,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "typescript-no-emit",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "npm notice run rdv-sante@0.1.0 npx\r\nnpm notice run tsc --noEmit\r\n",
+        "durationMs": 4260
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "npm notice run rdv-sante@0.1.0 test\r\nnpm notice run vitest run\r\n\u001B[33m(!) Your Vite config uses features that are unsupported by \u0060configLoader: \u0027native\u0027\u0060, which is planned to become the default in a future major version of Vite:\r\n  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a \u0060.mjs\u0060 extension or set \u0060\u0022type\u0022: \u0022module\u0022\u0060 in the closest package.json\r\nSet \u0060VITE_CONFIG_NATIVE_IGNORE_WARNING=true\u0060 to suppress this warning.\u001B[39m\r\n\r\n RUN  v4.1.12 C:/Users/21652/rdv-sante-main\r\n\r\n\r\n Test Files  4 passed (4)\r\n      Tests  40 passed (40)\r\n   Start at  15:58:57\r\n   Duration  3.15s (transform 450ms, setup 0ms, import 2.07s, tests 2.35s, environment 1ms)\r\n\r\n",
+        "durationMs": 4140,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 40,
+          "testsPassed": 40,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "npm notice run rdv-sante@0.1.0 build\r\nnpm notice run next build\r\n\u25B2 Next.js 16.4.6 (Turbopack)\r\n- Environments: .env.local\r\n\u2713 Running next.config.ts took 56ms\r\n- Cache Components enabled\r\n- Partial Prefetching enabled\r\n- Experiments (use with caution):\r\n  \u2713 agentFeedback\r\n\r\n  Creating an optimized production build ...\r\n\u2713 Compiled successfully in 4.5s\r\n  Running TypeScript ...\r\n  Finished TypeScript in 10.0s ...\r\n  Collecting page data using 7 workers ...\r\n  Generating static pages using 7 workers (0/75) ...\r\n  Generating static pages using 7 workers (18/75) \r\n  Generating static pages using 7 workers (37/75) \r\nError: Route /api/auth/me needs to bail out of prerendering at this point because it used request.headers.\r\n    at a (lib\\auth.ts:11:22)\r\n    at o (lib\\auth.ts:24:10)\r\n    at u (lib\\auth.ts:37:17)\r\n    at p (lib\\auth.ts:76:22)\r\n    at a (app\\api\\auth\\me\\route.ts:8:24)\r\n   9 | /** Lit un cookie depuis l\u0027en-t\u00EAte \u0060Cookie\u0060 de la requ\u00EAte. */\r\n  10 | function getCookieFromHeader(req: Request, name: string): string | null {\r\n\u003E 11 |   const header = req.headers.get(\u0022cookie\u0022);\r\n     |                      ^\r\n  12 |   if (!header) return null;\r\n  13 |   for (const pair of header.split(\u0022;\u0022)) {\r\n  14 |     const eq = pair.indexOf(\u0022=\u0022); {\r\n  digest: \u0027NEXT_PRERENDER_INTERRUPTED\u0027\r\n}\r\nError: Route /api/auth/me needs to bail out of prerendering at this point because it used request.headers.\r\n    at a (lib\\auth.ts:11:22)\r\n    at o (lib\\auth.ts:24:10)\r\n    at u (lib\\auth.ts:37:17)\r\n    at p (lib\\auth.ts:76:22)\r\n    at a (app\\api\\auth\\me\\route.ts:8:24)\r\n   9 | /** Lit un cookie depuis l\u0027en-t\u00EAte \u0060Cookie\u0060 de la requ\u00EAte. */\r\n  10 | function getCookieFromHeader(req: Request, name: string): string | null {\r\n\u003E 11 |   const header = req.headers.get(\u0022cookie\u0022);\r\n     |                      ^\r\n  12 |   if (!header) return null;\r\n  13 |   for (const pair of header.split(\u0022;\u0022)) {\r\n  14 |     const eq = pair.indexOf(\u0022=\u0022); {\r\n  digest: \u0027NEXT_PRERENDER_INTERRUPTED\u0027\r\n}\r\nGET /api/chat/admin/targets error: Error: Route /api/chat/admin/targets needs to bail out of prerendering at this point because it used request.headers.\r\n    at a (lib\\auth.ts:11:22)\r\n    at o (lib\\auth.ts:24:10)\r\n    at u (lib\\auth.ts:37:17)\r\n    at n (app\\api\\chat\\admin\\targets\\route.ts:7:24)\r\n   9 | /** Lit un cookie depuis l\u0027en-t\u00EAte \u0060Cookie\u0060 de la requ\u00EAte. */\r\n  10 | function getCookieFromHeader(req: Request, name: string): string | null {\r\n\u003E 11 |   const header = req.headers.get(\u0022cookie\u0022);\r\n     |                      ^\r\n  12 |   if (!header) return null;\r\n  13 |   for (const pair of header.split(\u0022;\u0022)) {\r\n  14 |     const eq = pair.indexOf(\u0022=\u0022); {\r\n  digest: \u0027NEXT_PRERENDER_INTERRUPTED\u0027\r\n}\r\nGET /api/chat/admin/targets error: Error: Route /api/chat/admin/targets needs to bail out of prerendering at this point because it used request.headers.\r\n    at a (lib\\auth.ts:11:22)\r\n    at o (lib\\auth.ts:24:10)\r\n    at u (lib\\auth.ts:37:17)\r\n    at n (app\\api\\chat\\admin\\targets\\route.ts:7:24)\r\n   9 | /** Lit un cookie depuis l\u0027en-t\u00EAte \u0060Cookie\u0060 de la requ\u00EAte. */\r\n  10 | function getCookieFromHeader(req: Request, name: string): string | null {\r\n\u003E 11 |   const header = req.headers.get(\u0022cookie\u0022);\r\n     |                      ^\r\n  12 |   if (!header) return null;\r\n  13 |   for (const pair of header.split(\u0022;\u0022)) {\r\n  14 |     const eq = pair.indexOf(\u0022=\u0022); {\r\n  digest: \u0027NEXT_PRERENDER_INTERRUPTED\u0027\r\n}\r\nGET /api/chat/notifications error: Error: Route /api/chat/notifications needs to bail out of prerendering at this point because it used request.headers.\r\n    at a (lib\\auth.ts:11:22)\r\n    at o (lib\\auth.ts:24:10)\r\n    at u (lib\\auth.ts:37:17)\r\n    at n (app\\api\\chat\\notifications\\route.ts:7:24)\r\n   9 | /** Lit un cookie depuis l\u0027en-t\u00EAte \u0060Cookie\u0060 de la requ\u00EAte. */\r\n  10 | function getCookieFromHeader(req: Request, name: string): string | null {\r\n\u003E 11 |   const header = req.headers.get(\u0022cookie\u0022);\r\n     |                      ^\r\n  12 |   if (!header) return null;\r\n  13 |   for (const pair of header.split(\u0022;\u0022)) {\r\n  14 |     const eq = pair.indexOf(\u0022=\u0022); {\r\n  digest: \u0027NEXT_PRERENDER_INTERRUPTED\u0027\r\n}\r\nGET /api\n\u2026[truncated]",
+        "durationMs": 25142
+      },
+      {
+        "name": "login-page-serves",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022fr\u0022 class=\u0022geist_a71539c9-module__T19VSG__variable geist_mono_8d43a2aa-module__8Li5zG__variable h-full antialiased\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/chunks/%5Broot-of-the-server%5D__0-r0qkq01qvd9._.css\u0022 data-precedence=\u0022next_static/chunks/[root-of-the-server]__0-r0qkq01qvd9._.css\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_0oc3hfxhoz2c3._.js\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_next-devtools_index_090k2jmam7qwg.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/1q96_modules_next_dist_compiled_react-dom_cjs_react-dom_development_1sqry0_53krp4.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-dom_0grqycjrj6mju._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-server-dom-turbopack_164kp-67asdr9._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_client_1ohys4wzsw--s._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_1bjkg68unqmjx._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_%40swc_helpers_cjs_1r9vbqwj2323d._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_1anvha4rlo79g._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/turbopack-_1nhx3glkvfrg4._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_1urspxgmkk327._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_15mbcblctag16._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_1jkdtlw-qr4ch._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app_login_page_tsx_1wi-ux9k6h74f._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cmeta name=\u0022theme-color\u0022 content=\u0022#087f8c\u0022/\u003E\u003Ctitle\u003ERDV Sant\u00E9\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Application de gestion des rendez-vous m\u00E9dicaux.\u0022/\u003E\u003Cmeta name=\u0022application-name\u0022 content=\u0022RDV Sant\u00E9\u0022/\u003E\u003Clink rel=\u0022manifest\u0022 href=\u0022/manifest.webmanifest\u0022/\u003E\u003Cmeta name=\u0022mobile-web-app-capable\u0022 content=\u0022yes\u0022/\u003E\u003Cmeta name=\u0022apple-mobile-web-app-title\u0022 content=\u0022RDV Sant\u00E9\u0022/\u003E\u003Cmeta name=\u0022apple-mobile-web-app-status-bar-style\u0022 content=\u0022default\u0022/\u003E\u003Cmeta name=\u0022next-size-adjust\u0022 content=\u0022\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_build_polyfills_polyfill-nomodule.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody class=\u0022min-h-full\u0022\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003C!--$--\u003E\u003Cdiv class=\u0022app-shell\u0022\u003E\u003Cdiv class=\u0022app-main no-sidebar\u0022\u003E\u003C!--\u0026--\u003E\u003C!--\u0026--\u003E\u003Cmain class=\u0022auth-page\u0022\u003E\u003Cdiv class=\u0022auth-card\u0022\u003E\u003Ch1\u003EConnexion\u003C/h1\u003E\u003Cp\u003EAcc\u00E9dez \u00E0 votre espace RDV Sant\u00E9.\u003C/p\u003E\u003Cform class=\u0022rdv-form\u0022\u003E\u003Cdiv class=\u0022form-section\u0022\u003E\u003Cdiv class=\u0022field\u0022\u003E\u003Clabel for=\u0022email\u0022\u003EAdresse e-mail\u003C/label\u003E\u003Cinput id=\u0022email\u0022 type=\u0022email\u0022 autoComplete=\u0022email\u0022 required=\u0022\u0022 value=\u0022\u0022/\u003E\u003C/div\u003E\u003Cdiv class=\u0022field\u0022\u003E\u003Clabel for=\u0022password\u0022\u003EMot de passe\u003C/label\u003E\u003Cinput id=\u0022password\u0022 type=\u0022password\u0022 autoComplete=\u0022current-password\u0022 required=\u0022\u0022 value=\u0022\u0022/\u003E\u003C/div\u003E\u003C/div\u003E\u003Cdiv class=\u0022form-section\u0022\u003E\u003Cbutton type=\u0022submit\u0022 class=\u0022btn-prendre-rdv\u0022\u003ESe connecter\u003C/button\u003E\u003Cp class=\u0022auth-hint\u0022\u003E\u003Ca href=\u0022/forgot-password\u0022\u003EMot de passe oubli\u00E9 ?\u003C/a\u003E\u003C/p\u003E\u003C/div\u003E\u003C/form\u003E\u003Cp class=\u0022auth-hint\u0022\u003EPas encore de compte ? \u003Ca href=\u0022/register\u0022\u003ES\u0026#x27;inscrire\u003C/a\u003E\u003C/p\u003E\u003C/div\u003E\u003C/main\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C!--/\u0026--\u003E\u003C!--/\u0026--\u003E\u003C/div\u003E\u003C/div\u003E\u003C!--/$--\u003E\u003Csection aria-label=\u0022Notifications alt\u002BT\u0022 tabindex=\u0022-1\u0022 aria-live=\u0022polite\u0022 aria-relevant=\u0022additions text\u0022 aria-atomic=\u0022false\u0022 data-react-aria-top-layer=\u0022true\u0022\u003E\u003C/section\u003E\u003Cscript id=\u0022_R_\u0022\u003Eself.__next_r=\u0022zxdqgH1aUK2RJoP5Z_vPT\u0022;var __nextHmrInitialVersion=\u002255\u0022;;if(document.cookie.indexOf(\u0027next-instant-navigation-testing=\u0027)\u003E-1){self.__next_instant_test=fetch(location.pathname\u002B\u0027?_rsc=xhdorIanPcIpYSsE\u0027,{credentials:\u0027same-origin\u0027,headers:{\u0027rsc\u0027:\u00271\u0027,\u0027nex\n\u2026[truncated]",
+        "durationMs": 189
+      },
+      {
+        "name": "pending-call-requires-auth",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 401\n{\u0022error\u0022:\u0022Non authentifi\u00E9\u0022}",
+        "durationMs": 137
+      }
+    ],
+    "executions": [
+      {
+        "source": "typescript-no-emit",
+        "resolvedExecutable": "C:\\Users\\21652\\AppData\\Roaming\\npm\\npx.CMD",
+        "args": [
+          "tsc",
+          "--noEmit"
+        ],
+        "cwd": "C:\\Users\\21652\\rdv-sante-main",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Users\\21652\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\21652\\rdv-sante-main",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Users\\21652\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\21652\\rdv-sante-main",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "login-page-serves",
+        "resolvedExecutable": "C:\\Users\\21652\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "dev"
+        ],
+        "cwd": "C:\\Users\\21652\\rdv-sante-main",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "pending-call-requires-auth",
+        "resolvedExecutable": "C:\\Users\\21652\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "dev"
+        ],
+        "cwd": "C:\\Users\\21652\\rdv-sante-main",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

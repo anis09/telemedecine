@@ -1,0 +1,425 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from "react";
+import { io, Socket } from "socket.io-client";
+
+interface User {
+  id: string;
+  name: string;
+  role: "PATIENT" | "DOCTOR" | "ADMIN";
+}
+
+interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: "PATIENT" | "DOCTOR" | "ADMIN";
+  content: string;
+  type: "TEXT" | "SYSTEM" | "FILE";
+  readBy: string[];
+  deliveredTo: string[];
+  clientMessageId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Conversation {
+  id: string;
+  unreadCount?: number;
+  participants: Array<{
+    userId: string;
+    role: string;
+    unreadCount: number;
+    lastReadAt: string | null;
+    name?: string;
+  }>;
+  appointmentId?: string;
+  subject?: string;
+  lastMessageAt: string;
+  lastMessagePreview: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Notification {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  message: string;
+  data?: Record<string, unknown>;
+  read: boolean;
+  readAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface TypingUser {
+  userId: string;
+  userName: string;
+}
+
+interface IncomingCall {
+  callId: string;
+  conversationId: string;
+  roomName: string;
+  kind: "VOICE" | "VIDEO";
+  initiatorName: string;
+  expiresAt: string;
+}
+
+interface SocketContextType {
+  socket: Socket | null;
+  isConnected: boolean;
+  onlineUsers: Set<string>;
+  typingUsers: Map<string, TypingUser[]>; // conversationId -> typing users
+  joinConversation: (conversationId: string) => void;
+  leaveConversation: (conversationId: string) => void;
+  sendMessage: (conversationId: string, content: string, type: "TEXT" | "FILE", clientMessageId: string) => Promise<Message>;
+  markDelivered: (messageId: string) => void;
+  markAsRead: (conversationId: string) => void;
+  startTyping: (conversationId: string) => void;
+  stopTyping: (conversationId: string) => void;
+  markNotificationRead: (notificationId: string) => void;
+  onMessage: (callback: (message: Message) => void) => () => void;
+  onConversationUpdate: (callback: (data: Partial<Conversation> & { conversationId: string }) => void) => () => void;
+  onTypingStart: (callback: (data: { conversationId: string; userId: string; userName: string }) => void) => () => void;
+  onTypingStop: (callback: (data: { conversationId: string; userId: string }) => void) => void;
+  onNotification: (callback: (notification: Notification) => void) => () => void;
+  onUserOnline: (callback: (userId: string) => void) => () => void;
+  onUserOffline: (callback: (userId: string) => void) => () => void;
+  onMessageRead: (callback: (data: { conversationId: string; readBy: string; readAt: string }) => void) => () => void;
+  onMessageDelivered: (callback: (data: { messageId: string; conversationId: string; deliveredTo: string }) => void) => () => void;
+  onCallIncoming: (callback: (data: IncomingCall) => void) => () => void;
+  onCallAccepted: (callback: (data: { callId: string; roomName: string }) => void) => () => void;
+  onCallRejected: (callback: (data: { callId: string }) => void) => () => void;
+  onCallEnded: (callback: (data: { callId: string }) => void) => () => void;
+  onAvailabilityUpdate: (callback: (data: { doctorId: string; date: string; time: string; state: "AVAILABLE" | "BOOKED" }) => void) => () => void;
+}
+
+const SocketContext = createContext<SocketContextType | null>(null);
+
+export function SocketProvider({ children, user }: { children: ReactNode; user: User }) {
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+  const [typingUsers, setTypingUsers] = useState<Map<string, TypingUser[]>>(new Map());
+  
+  const isAuthenticated = !!user.id;
+  
+  const messageCallbacks = useRef<Set<(message: Message) => void>>(new Set());
+  const conversationUpdateCallbacks = useRef<Set<(data: Partial<Conversation> & { conversationId: string }) => void>>(new Set());
+  const typingStartCallbacks = useRef<Set<(data: { conversationId: string; userId: string; userName: string }) => void>>(new Set());
+  const typingStopCallbacks = useRef<Set<(data: { conversationId: string; userId: string }) => void>>(new Set());
+  const notificationCallbacks = useRef<Set<(notification: Notification) => void>>(new Set());
+  const userOnlineCallbacks = useRef<Set<(userId: string) => void>>(new Set());
+  const userOfflineCallbacks = useRef<Set<(userId: string) => void>>(new Set());
+  const messageReadCallbacks = useRef<Set<(data: { conversationId: string; readBy: string; readAt: string }) => void>>(new Set());
+  const messageDeliveredCallbacks = useRef<Set<(data: { messageId: string; conversationId: string; deliveredTo: string }) => void>>(new Set());
+  const callIncomingCallbacks = useRef<Set<(data: IncomingCall) => void>>(new Set());
+  const callAcceptedCallbacks = useRef<Set<(data: { callId: string; roomName: string }) => void>>(new Set());
+  const callRejectedCallbacks = useRef<Set<(data: { callId: string }) => void>>(new Set());
+  const callEndedCallbacks = useRef<Set<(data: { callId: string }) => void>>(new Set());
+  const availabilityUpdateCallbacks = useRef<Set<(data: { doctorId: string; date: string; time: string; state: "AVAILABLE" | "BOOKED" }) => void>>(new Set());
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const newSocket = io(process.env.NEXT_PUBLIC_APP_URL || undefined, {
+      withCredentials: true,
+      transports: ["websocket", "polling"],
+      autoConnect: true,
+    });
+
+    newSocket.on("connect", () => {
+      console.log("SocketProvider: Connected");
+      setSocket(newSocket);
+      setIsConnected(true);
+    });
+
+    newSocket.on("disconnect", (reason) => {
+      console.log("SocketProvider: Disconnected:", reason);
+      setIsConnected(false);
+      setOnlineUsers(new Set());
+    });
+
+    newSocket.on("connect_error", (error) => {
+      console.error("SocketProvider: Connection error:", error.message, error.data);
+      setIsConnected(false);
+      setOnlineUsers(new Set());
+    });
+
+    newSocket.on("presence:error", (error: { message: string }) => {
+      console.error("SocketProvider: Presence synchronization failed:", error.message);
+    });
+
+    newSocket.on("presence:snapshot", (data: { userIds: string[] }) => {
+      setOnlineUsers(new Set(data.userIds.map(String)));
+    });
+
+    newSocket.on("user:online", (data: { userId: string }) => {
+      setOnlineUsers((prev) => new Set([...prev, data.userId]));
+      userOnlineCallbacks.current.forEach((cb) => cb(data.userId));
+    });
+
+    newSocket.on("user:offline", (data: { userId: string }) => {
+      setOnlineUsers((prev) => {
+        const next = new Set(prev);
+        next.delete(data.userId);
+        return next;
+      });
+      userOfflineCallbacks.current.forEach((cb) => cb(data.userId));
+    });
+
+    newSocket.on("message:new", (message: Message) => {
+      messageCallbacks.current.forEach((cb) => cb(message));
+    });
+
+    newSocket.on("conversation:updated", (data: Partial<Conversation> & { conversationId: string }) => {
+      conversationUpdateCallbacks.current.forEach((cb) => cb(data));
+    });
+
+    newSocket.on("typing:start", (data: { conversationId: string; userId: string; userName: string }) => {
+      setTypingUsers((prev) => {
+        const next = new Map(prev);
+        const users = next.get(data.conversationId) || [];
+        if (!users.some((u) => u.userId === data.userId)) {
+          next.set(data.conversationId, [...users, { userId: data.userId, userName: data.userName }]);
+        }
+        return next;
+      });
+      typingStartCallbacks.current.forEach((cb) => cb(data));
+    });
+
+    newSocket.on("typing:stop", (data: { conversationId: string; userId: string }) => {
+      setTypingUsers((prev) => {
+        const next = new Map(prev);
+        const users = next.get(data.conversationId) || [];
+        next.set(data.conversationId, users.filter((u) => u.userId !== data.userId));
+        return next;
+      });
+      typingStopCallbacks.current.forEach((cb) => cb(data));
+    });
+
+    newSocket.on("notification:new", (notification: Notification) => {
+      notificationCallbacks.current.forEach((cb) => cb(notification));
+    });
+
+    newSocket.on("message:read", (data: { conversationId: string; readBy: string; readAt: string }) => {
+      messageReadCallbacks.current.forEach((cb) => cb(data));
+    });
+
+    newSocket.on("message:delivered", (data: { messageId: string; conversationId: string; deliveredTo: string }) => {
+      messageDeliveredCallbacks.current.forEach((cb) => cb(data));
+    });
+
+    newSocket.on("call:incoming", (data: IncomingCall) => {
+      callIncomingCallbacks.current.forEach((callback) => callback(data));
+    });
+
+    newSocket.on("call:accepted", (data: { callId: string; roomName: string }) => {
+      callAcceptedCallbacks.current.forEach((callback) => callback(data));
+    });
+
+    newSocket.on("call:rejected", (data: { callId: string }) => {
+      callRejectedCallbacks.current.forEach((callback) => callback(data));
+    });
+
+    newSocket.on("call:ended", (data: { callId: string }) => {
+      callEndedCallbacks.current.forEach((callback) => callback(data));
+    });
+
+    newSocket.on("availability:updated", (data: { doctorId: string; date: string; time: string; state: "AVAILABLE" | "BOOKED" }) => {
+      availabilityUpdateCallbacks.current.forEach((callback) => callback(data));
+    });
+
+    return () => {
+      newSocket.close();
+      setIsConnected(false);
+      setOnlineUsers(new Set());
+      setSocket((current) => current === newSocket ? null : current);
+    };
+  }, [user.id, isAuthenticated]);
+
+  const joinConversation = useCallback((conversationId: string) => {
+    socket?.emit("conversation:join", conversationId);
+  }, [socket]);
+
+  const leaveConversation = useCallback((conversationId: string) => {
+    socket?.emit("conversation:leave", conversationId);
+  }, [socket]);
+
+  const sendMessage = useCallback((conversationId: string, content: string, type: "TEXT" | "FILE", clientMessageId: string) => {
+    return new Promise<Message>((resolve, reject) => {
+      if (!socket?.connected) {
+        reject(new Error("La connexion temps réel est indisponible."));
+        return;
+      }
+      socket.emit("message:send", { conversationId, content, type, clientMessageId }, (result: { ok: boolean; message?: Message; error?: string }) => {
+        if (result?.ok && result.message) resolve(result.message);
+        else reject(new Error(result?.error || "Impossible d'envoyer le message."));
+      });
+    });
+  }, [socket]);
+
+  const markDelivered = useCallback((messageId: string) => {
+    socket?.emit("message:delivered", { messageId });
+  }, [socket]);
+
+  const markAsRead = useCallback((conversationId: string) => {
+    socket?.emit("message:read", { conversationId });
+  }, [socket]);
+
+  const startTyping = useCallback((conversationId: string) => {
+    socket?.emit("typing:start", { conversationId });
+  }, [socket]);
+
+  const stopTyping = useCallback((conversationId: string) => {
+    socket?.emit("typing:stop", { conversationId });
+  }, [socket]);
+
+  const markNotificationRead = useCallback((notificationId: string) => {
+    socket?.emit("notification:read", { notificationId });
+  }, [socket]);
+
+  const onMessage = useCallback((callback: (message: Message) => void) => {
+    messageCallbacks.current.add(callback);
+    return () => messageCallbacks.current.delete(callback);
+  }, []);
+
+  const onConversationUpdate = useCallback((callback: (data: Partial<Conversation> & { conversationId: string }) => void) => {
+    conversationUpdateCallbacks.current.add(callback);
+    return () => conversationUpdateCallbacks.current.delete(callback);
+  }, []);
+
+  const onTypingStart = useCallback((callback: (data: { conversationId: string; userId: string; userName: string }) => void) => {
+    typingStartCallbacks.current.add(callback);
+    return () => typingStartCallbacks.current.delete(callback);
+  }, []);
+
+  const onTypingStop = useCallback((callback: (data: { conversationId: string; userId: string }) => void) => {
+    typingStopCallbacks.current.add(callback);
+    return () => typingStopCallbacks.current.delete(callback);
+  }, []);
+
+  const onNotification = useCallback((callback: (notification: Notification) => void) => {
+    notificationCallbacks.current.add(callback);
+    return () => notificationCallbacks.current.delete(callback);
+  }, []);
+
+  const onUserOnline = useCallback((callback: (userId: string) => void) => {
+    userOnlineCallbacks.current.add(callback);
+    return () => userOnlineCallbacks.current.delete(callback);
+  }, []);
+
+  const onUserOffline = useCallback((callback: (userId: string) => void) => {
+    userOfflineCallbacks.current.add(callback);
+    return () => userOfflineCallbacks.current.delete(callback);
+  }, []);
+
+  const onMessageRead = useCallback((callback: (data: { conversationId: string; readBy: string; readAt: string }) => void) => {
+    messageReadCallbacks.current.add(callback);
+    return () => messageReadCallbacks.current.delete(callback);
+  }, []);
+
+  const onMessageDelivered = useCallback((callback: (data: { messageId: string; conversationId: string; deliveredTo: string }) => void) => {
+    messageDeliveredCallbacks.current.add(callback);
+    return () => messageDeliveredCallbacks.current.delete(callback);
+  }, []);
+
+  const onCallIncoming = useCallback((callback: (data: IncomingCall) => void) => {
+    callIncomingCallbacks.current.add(callback);
+    return () => callIncomingCallbacks.current.delete(callback);
+  }, []);
+
+  const onCallAccepted = useCallback((callback: (data: { callId: string; roomName: string }) => void) => {
+    callAcceptedCallbacks.current.add(callback);
+    return () => callAcceptedCallbacks.current.delete(callback);
+  }, []);
+
+  const onCallRejected = useCallback((callback: (data: { callId: string }) => void) => {
+    callRejectedCallbacks.current.add(callback);
+    return () => callRejectedCallbacks.current.delete(callback);
+  }, []);
+
+  const onCallEnded = useCallback((callback: (data: { callId: string }) => void) => {
+    callEndedCallbacks.current.add(callback);
+    return () => callEndedCallbacks.current.delete(callback);
+  }, []);
+
+  const onAvailabilityUpdate = useCallback((callback: (data: { doctorId: string; date: string; time: string; state: "AVAILABLE" | "BOOKED" }) => void) => {
+    availabilityUpdateCallbacks.current.add(callback);
+    return () => availabilityUpdateCallbacks.current.delete(callback);
+  }, []);
+
+  const value: SocketContextType = {
+    socket,
+    isConnected,
+    onlineUsers,
+    typingUsers,
+    joinConversation,
+    leaveConversation,
+    sendMessage,
+    markDelivered,
+    markAsRead,
+    startTyping,
+    stopTyping,
+    markNotificationRead,
+    onMessage,
+    onConversationUpdate,
+    onTypingStart,
+    onTypingStop,
+    onNotification,
+    onUserOnline,
+    onUserOffline,
+    onMessageRead,
+    onMessageDelivered,
+    onCallIncoming,
+    onCallAccepted,
+    onCallRejected,
+    onCallEnded,
+    onAvailabilityUpdate,
+  };
+
+  return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
+}
+
+export function useSocket() {
+  const context = useContext(SocketContext);
+  if (!context) {
+    // Return a default context for components that can work without real-time socket
+    // (e.g., NotificationBell on non-chat pages which uses API polling)
+    const defaultContext: SocketContextType = {
+      socket: null,
+      isConnected: false,
+      onlineUsers: new Set<string>(),
+      typingUsers: new Map<string, TypingUser[]>(),
+      joinConversation: () => {},
+      leaveConversation: () => {},
+      sendMessage: async () => { throw new Error("La connexion temps réel est indisponible."); },
+      markDelivered: () => {},
+      markAsRead: () => {},
+      startTyping: () => {},
+      stopTyping: () => {},
+      markNotificationRead: () => {},
+      onMessage: () => () => {},
+      onConversationUpdate: () => () => {},
+      onTypingStart: () => () => {},
+      onTypingStop: () => () => {},
+      onNotification: () => () => {},
+      onUserOnline: () => () => {},
+      onUserOffline: () => () => {},
+      onMessageRead: () => () => {},
+      onMessageDelivered: () => () => {},
+      onCallIncoming: () => () => {},
+      onCallAccepted: () => () => {},
+      onCallRejected: () => () => {},
+      onCallEnded: () => () => {},
+      onAvailabilityUpdate: () => () => {},
+    };
+    return defaultContext;
+  }
+  return context;
+}
