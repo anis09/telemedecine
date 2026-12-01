@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Executable phase-two implementation tasks for Rdv-Sante.",
+  "tasks": [
+    {
+      "type": "setupBaseline",
+      "id": "001-capture-phase-two-baseline",
+      "description": "Capture the phase-two behavior and coverage baseline",
+      "reason": "The prior modernization plan is carry-forward context; current routes, interfaces, checks, and environment artifacts need to be recorded before changes.",
+      "requirements": "Use the existing workspace at commit 3f33a36 as the starting reference and review the prior modernization plan/tasks and checkpoint. Capture current public, PATIENT, DOCTOR, and ADMIN interface routes; enumerate every app/api route handler and supported method; record available lint, unit, API, browser, and build checks; and note existing Docker/IaC artifacts. Establish a feature-parity checklist for appointments, verification, prescriptions, stock, feedback, forum/offline sync, chat, calls, notifications, and admin management. Use no production data.",
+      "snapshotFolder": "."
+    },
+    {
+      "type": "transform",
+      "id": "002-achieve-clean-eslint-without-suppression",
+      "description": "Make the configured ESLint quality gate clean without rule suppression",
+      "reason": "A clean lint gate is an explicit phase-two requirement and must reflect corrected code rather than hidden findings.",
+      "requirements": "Fix all ESLint findings across the repository with maintainable code changes while preserving behavior. Do not add or rely on eslint-disable comments, inline rule suppression, file-level suppression, or weakened/removed lint rules to obtain a passing result. Review existing suppressions and remove any that bypass actionable findings. Confirm the configured npm run lint command completes with zero errors and zero warnings.",
+      "dependencies": [
+        "001-capture-phase-two-baseline"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "003-keep-typescript-7-upgrade-gated",
+      "description": "Verify and document the TypeScript 7 adoption gate",
+      "reason": "The carry-forward checkpoint records that current Next.js and typescript-eslint tooling reject TypeScript 7.",
+      "requirements": "Keep the active compiler unchanged during this phase unless compatibility is demonstrated across Next.js, eslint-config-next/typescript-eslint, Vitest, editor/type tooling, and the production build, and the upgrade is explicitly approved. Record the compatibility evidence, unmet prerequisites, and gate criteria in the phase-two outcome. Do not force-install or silently upgrade to TypeScript 7; if compatibility remains blocked, leave adoption deferred and keep current checks passing.",
+      "dependencies": [
+        "002-achieve-clean-eslint-without-suppression"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "004-modernize-all-interfaces-with-mui",
+      "description": "Modernize every public and role-based interface with MUI",
+      "reason": "The application needs a consistent, accessible UI/UX across all public, patient, doctor, and admin surfaces without losing existing functionality.",
+      "requirements": "Apply MUI consistently to every public interface and every PATIENT, DOCTOR, and ADMIN interface, including shared layouts, navigation, dashboards, forms, tables, dialogs, status indicators, chat, forum, and notifications. Use the interface inventory from the baseline so no route or role surface is omitted. Preserve feature parity and existing data/business behavior for registration and verification, appointments, prescriptions, medication and stock workflows, feedback, forum/offline sync, messaging and calls, notifications, and administration. Provide responsive layouts, accessible labels and semantics, keyboard interaction, visible focus, and loading/empty/error states. Do not remove capabilities to simplify the redesign.",
+      "dependencies": [
+        "003-keep-typescript-7-upgrade-gated"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "005-validate-all-apis-and-authorization-boundaries",
+      "description": "Exercise every API route and verify role and ownership boundaries",
+      "reason": "Feature parity requires end-to-end confidence in every API and explicit authorization coverage for sensitive workflows.",
+      "requirements": "Use the baseline route inventory to cover every app/api route handler and supported HTTP method with automated API/integration tests. Verify public versus authenticated access, PATIENT/DOCTOR/ADMIN authorization, resource ownership, CSRF behavior for mutations, input validation, and expected rejection behavior. Cover authentication and email/doctor verification, appointments, prescriptions, medication and stock operations/history, feedback, forum persistence and offline synchronization, chat/conversations/messages, calls, notifications, admin users/doctors/appointments/announcements/support/activity management, and health/CSRF endpoints as applicable. Use isolated synthetic accounts and test data; never connect to production data.",
+      "dependencies": [
+        "004-modernize-all-interfaces-with-mui"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "006-add-authenticated-playwright-role-coverage",
+      "description": "Add authenticated Playwright coverage for all three roles",
+      "reason": "API checks alone do not prove that the public and role-specific interfaces work end to end.",
+      "requirements": "Add deterministic Playwright coverage for public routes and authenticated PATIENT, DOCTOR, and ADMIN sessions using synthetic test identities. Visit every interface route in the baseline inventory and verify it renders the expected role surface; exercise representative controls and end-to-end workflows for appointments, verification, prescriptions, stock, feedback, forum/offline behavior, chat, calls, notifications, and admin management. Verify login/logout/session behavior, deep-link access, denied cross-role navigation, and appropriate unauthorized states. Keep external services stubbed or isolated and do not use production accounts or data.",
+      "dependencies": [
+        "005-validate-all-apis-and-authorization-boundaries"
+      ],
+      "skills": [
+        {
+          "name": "typescript-runtime-validation",
+          "location": "builtin"
+        }
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "integrationTest",
+      "id": "007-run-phase-two-verification-and-document-blockers",
+      "description": "Run the phase-two verification suite and document environment blockers",
+      "reason": "The phase is complete only when clean static checks, application tests, build, and environment constraints are evidenced.",
+      "requirements": "Run npm run lint, npm test, npm run test:api, npm run test:browser, and npm run build; resolve failures or document any genuinely external blocker with its evidence and impact. Verify the complete interface/API and role-coverage matrix, including all named workflows. Review the existing Dockerfile and infra/container-app.bicep for build, custom-server/WebSocket, health, configuration, secret-reference, networking, data-service, and scaling prerequisites. Record Docker/IaC blockers and required approvals in a phase-two validation note under .github/modernize/rdv-sante-phase-2-20261201/. Do not provision cloud resources, deploy to production, or modify production data. Record whether the TypeScript 7 gate remains closed or was explicitly satisfied.",
+      "dependencies": [
+        "001-capture-phase-two-baseline",
+        "002-achieve-clean-eslint-without-suppression",
+        "003-keep-typescript-7-upgrade-gated",
+        "004-modernize-all-interfaces-with-mui",
+        "005-validate-all-apis-and-authorization-boundaries",
+        "006-add-authenticated-playwright-role-coverage"
+      ]
+    }
+  ],
+  "metadata": {
+    "planName": "rdv-sante-phase-2-20261201",
+    "projectName": "Rdv-Sante",
+    "language": "typescript",
+    "createdAt": "2026-12-01T17:29:43+01:00",
+    "version": "1.0"
+  }
+}
