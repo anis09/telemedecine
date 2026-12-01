@@ -289,12 +289,22 @@ GEMINI_API_KEY=...
 # GEMINI_MODEL=gemini-flash-latest   (facultatif)
 ```
 
-Charger les données de démonstration (⚠ **vide** les collections, développement uniquement) :
+Charger les données de démonstration (développement/test uniquement; les données existantes ne sont pas supprimées) :
 
 ```bash
-npm run seed
-# ou : npx tsx --env-file=.env.local scripts/seed.ts
+SEED_CONFIRM=demo npm run seed
+# Windows PowerShell: $env:SEED_CONFIRM="demo"; npm run seed
 ```
+
+Appliquer les migrations MongoDB ou consulter leur historique :
+
+```bash
+npm run migrate status
+npm run migrate up
+npm run migrate down
+```
+
+Les migrations sont forward/backward-guarded; `down` est explicite et refuse tout rollback automatique destructif.
 
 Identifiants de démo (mot de passe `Password123!`) :
 - Patients : `sarra@demo.tn`, `ahmed@demo.tn`

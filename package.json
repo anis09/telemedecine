@@ -8,6 +8,7 @@
     "start": "tsx scripts/start.ts",
     "lint": "eslint",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.js",
     "test:api": "node scripts/api-test.mjs",
     "test:browser": "playwright test",

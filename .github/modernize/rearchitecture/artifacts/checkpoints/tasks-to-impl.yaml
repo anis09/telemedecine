@@ -1,0 +1,21 @@
+task_id: t3.1
+phase: Data Integrity Remediation
+status: completed
+requirements:
+  - id: safe-idempotent-seeding
+    status: implemented
+    evidence:
+      - lib/seed-runner.ts
+      - scripts/seed.ts
+      - __tests__/seed-runner.test.ts
+  - id: migration-rollback-safeguards
+    status: implemented
+    evidence:
+      - scripts/migrate.ts
+      - scripts/migrations/20261201180000-stock-indexes.ts
+  - id: transaction-consistency
+    status: implemented
+    evidence:
+      - lib/mongo-transactions.ts
+      - app/api/stock/route.ts
+      - app/api/stock/[id]/route.ts

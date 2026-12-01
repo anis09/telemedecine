@@ -6,6 +6,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { connectDB } from "../lib/mongodb";
+import { runSeedOnce } from "../lib/seed-runner";
 import UserModel from "../models/User";
 import DoctorProfile from "../models/DoctorProfile";
 import Appointment from "../models/Appointment";
@@ -18,24 +19,12 @@ import ForumPost from "../models/ForumPost";
 import ForumComment from "../models/ForumComment";
 
 async function main() {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Seed interdit en production.");
-  }
   await connectDB();
 
-  console.log("Nettoyage des collections...");
-  await Promise.all([
-    UserModel.deleteMany({}),
-    DoctorProfile.deleteMany({}),
-    Appointment.deleteMany({}),
-    FeedbackModel.deleteMany({}),
-    Medication.deleteMany({}),
-    StockItem.deleteMany({}),
-    StockMovement.deleteMany({}),
-    Prescription.deleteMany({}),
-    ForumPost.deleteMany({}),
-    ForumComment.deleteMany({}),
-  ]);
+  const result = await runSeedOnce(
+    { key: "demo-v1", confirm: process.env.SEED_CONFIRM || "" },
+    async () => {
+      console.log("Seed idempotent : aucune collection de données n'est supprimée.");
 
   console.log("Création des utilisateurs...");
   const passwordHash = await bcrypt.hash("Password123!", 10);
@@ -141,7 +130,7 @@ async function main() {
   ]);
 
   // ---- 3. Rendez-vous de consultation
-  const [apptPending, apptAccepted, done1, done2, done3] = await Appointment.insertMany([
+  const appointments = await Appointment.insertMany([
     {
       patientId: sarra._id,
       patientName: sarra.name,
@@ -206,6 +195,9 @@ async function main() {
       price: 80,
     },
   ]);
+  const done1 = appointments[2];
+  const done2 = appointments[3];
+  const done3 = appointments[4];
 
   // ---- 4. Feedbacks
   await FeedbackModel.insertMany([
@@ -237,18 +229,7 @@ async function main() {
 
   console.log("Création du catalogue de médicaments...");
   // ---- 5. Module : Catalogue Médicaments
-  const [
-    para,
-    amox,
-    ibup,
-    seringues,
-    coton,
-    drap,
-    alcool,
-    compresses,
-    spasfon,
-    doliprane,
-  ] = await Medication.insertMany([
+  const medications = await Medication.insertMany([
     {
       name: "Paracétamol",
       genericName: "Paracétamol",
@@ -360,11 +341,18 @@ async function main() {
       createdBy: amel._id,
     },
   ]);
+  const para = medications[0];
+  const amox = medications[1];
+  const seringues = medications[3];
+  const coton = medications[4];
+  const drap = medications[5];
+  const alcool = medications[6];
+  const compresses = medications[7];
+  const spasfon = medications[8];
 
   console.log("Création du stock et des mouvements pour le Dr Amel Ben Salem...");
   // ---- 6. Stock médical du cabinet Dr Amel Ben Salem (conforme à l'exemple demandé dans le prompt)
-  const [srgStock, paraStock, amoxStock, ctnStock, drapStock, alcStock, compStock] =
-    await StockItem.insertMany([
+  const stockItems = await StockItem.insertMany([
       {
         doctorId: amel._id,
         medicationId: seringues._id,
@@ -466,6 +454,9 @@ async function main() {
         ],
       },
     ]);
+  const srgStock = stockItems[0];
+  const paraStock = stockItems[1];
+  const drapStock = stockItems[4];
 
   // ---- 7. Mouvements de stock (IN et OUT pour calculer la consommation ~15 unités/semaine des seringues)
   await StockMovement.insertMany([
@@ -607,7 +598,13 @@ async function main() {
     status: "PUBLISHED",
   });
 
-  console.log("✔ Base de données initialisée avec succès avec toutes les données requises !");
+      console.log("✔ Base de données initialisée avec succès avec toutes les données requises !");
+    }
+  );
+
+  if (!result.seeded) {
+    console.log("Seed demo-v1 déjà complet : aucune modification effectuée.");
+  }
 }
 
 main()

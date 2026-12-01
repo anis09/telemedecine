@@ -1,0 +1,38 @@
+task_id: t3.1
+role: dba
+status: completed
+required_endpoints: []
+modified_files:
+  - lib/seed-runner.ts
+  - scripts/seed.ts
+  - scripts/migrate.ts
+  - scripts/migrations/20261201180000-stock-indexes.ts
+  - lib/mongo-transactions.ts
+  - app/api/stock/route.ts
+  - app/api/stock/[id]/route.ts
+  - __tests__/seed-runner.test.ts
+  - package.json
+  - README.md
+test_results:
+  focused_seed:
+    passed: 2
+    failed: 0
+    skipped: 0
+  unit_suite:
+    passed: 50
+    failed: 0
+    skipped: 0
+  typecheck:
+    passed: true
+    failed: 0
+  production_build:
+    passed: true
+    returncode: 0
+  lint:
+    passed: false
+    returncode: 1
+warnings:
+  - severity: HIGH
+    message: "Repository-wide lint has existing warnings/errors outside t3.1 scope; no rule suppression was added."
+  - severity: HIGH
+    message: "Stock mutations require replica-set or Atlas MongoDB; standalone deployments receive HTTP 503."
