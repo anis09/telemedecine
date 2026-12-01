@@ -433,30 +433,72 @@ async function runSyncPendingForum() {
 
   for (const question of await db.getAll("forumQuestions")) {
     if (question.syncStatus !== "pending") continue;
-    const saved = await apiJson<ForumQuestion>(
-      `/api/forum/questions/${encodeURIComponent(question.id)}`,
-      {
-        method: "PUT",
-        body: JSON.stringify({
-          title: question.title,
-          content: question.content,
-          photo: question.photo,
-        }),
-      },
-    );
-    await db.put("forumQuestions", { ...saved, photo: saved.photo ?? question.photo });
+    try {
+      const saved = await apiJson<ForumQuestion>(
+        `/api/forum/questions/${encodeURIComponent(question.id)}`,
+        {
+          method: "PUT",
+          headers: { "If-Unmodified-Since": question.updated_at },
+          body: JSON.stringify({
+            title: question.title,
+            content: question.content,
+            photo: question.photo,
+          }),
+        },
+      );
+      await db.put("forumQuestions", { ...saved, photo: saved.photo ?? question.photo });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        // Conflit : une autre onglet/appareil a modifié la question entre-temps.
+        // On récupère la version serveur et on l'emporte localement (serveur gagne).
+        try {
+          const remote = await apiJson<{ question: ForumQuestion; replies: ForumReply[] }>(
+            `/api/forum/questions/${encodeURIComponent(question.id)}`,
+          );
+          await db.put("forumQuestions", {
+            ...remote.question,
+            photo: remote.question.photo ?? question.photo,
+            ai_analysis: remote.question.ai_analysis ?? question.ai_analysis,
+            syncStatus: "synced",
+          });
+        } catch {
+          // Si le GET échoue aussi, on laisse le statut pending pour réessayer plus tard.
+        }
+      } else {
+        throw e;
+      }
+    }
   }
 
   for (const reply of await db.getAll("forumReplies")) {
     if (reply.syncStatus !== "pending" || isAiReply(reply)) continue;
-    const saved = await apiJson<ForumReply>(
-      `/api/forum/replies/${encodeURIComponent(reply.id)}`,
-      {
-        method: "PUT",
-        body: JSON.stringify({ questionId: reply.question_id, content: reply.content }),
-      },
-    );
-    await db.put("forumReplies", saved);
+    try {
+      const saved = await apiJson<ForumReply>(
+        `/api/forum/replies/${encodeURIComponent(reply.id)}`,
+        {
+          method: "PUT",
+          headers: { "If-Unmodified-Since": reply.updated_at },
+          body: JSON.stringify({ questionId: reply.question_id, content: reply.content }),
+        },
+      );
+      await db.put("forumReplies", saved);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        try {
+          const remote = await apiJson<{ question: ForumQuestion; replies: ForumReply[] }>(
+            `/api/forum/questions/${encodeURIComponent(reply.question_id)}`,
+          );
+          const remoteReply = remote.replies.find((r) => r.id === reply.id);
+          if (remoteReply) {
+            await db.put("forumReplies", { ...remoteReply, syncStatus: "synced" });
+          }
+        } catch {
+          // Laisser pending pour réessayer plus tard.
+        }
+      } else {
+        throw e;
+      }
+    }
   }
 
   const snapshot = await apiJson<{ questions: ForumQuestion[]; replies: ForumReply[] }>(

@@ -7,6 +7,7 @@ import StockMovement from "@/models/StockMovement";
 import Medication from "@/models/Medication";
 import { toStockItemDTO } from "@/lib/dto";
 import type { StockKpis } from "@/lib/stock/types";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /**
  * GET /api/stock
@@ -83,6 +84,11 @@ export async function GET(req: Request) {
  * Ajout d'un article au stock (médecin approuvé uniquement).
  */
 export async function POST(req: Request) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

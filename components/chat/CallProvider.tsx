@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { JitsiCall } from "./JitsiCall";
 import { useSocket } from "./SocketProvider";
+import { apiFetch } from "@/lib/api";
 
 interface IncomingCall {
   callId: string;
@@ -83,9 +84,8 @@ export function CallProvider({
     startInProgress.current = true;
     setCallError("");
     try {
-      const response = await fetch(`/api/chat/conversations/${conversationId}/call`, {
+      const response = await apiFetch(`/api/chat/conversations/${conversationId}/call`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind }),
       });
       const data = await response.json();
@@ -119,9 +119,8 @@ export function CallProvider({
     const call = incomingCallRef.current;
     if (!call) return;
     setCallError("");
-    const response = await fetch(`/api/chat/conversations/${call.conversationId}/call`, {
+    const response = await apiFetch(`/api/chat/conversations/${call.conversationId}/call`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ callId: call.callId, action }),
     });
     const data = await response.json();
@@ -144,9 +143,8 @@ export function CallProvider({
   const endCall = useCallback(async () => {
     if (!activeCall) return;
     setCallError("");
-    const response = await fetch(`/api/chat/conversations/${activeCall.conversationId}/call`, {
+    const response = await apiFetch(`/api/chat/conversations/${activeCall.conversationId}/call`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ callId: activeCall.callId, action: "END" }),
     });
     const data = await response.json();
@@ -236,7 +234,7 @@ export function CallProvider({
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
-    void fetch("/api/chat/calls/pending")
+    void apiFetch("/api/chat/calls/pending")
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Impossible de vérifier les appels entrants.");

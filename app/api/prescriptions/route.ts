@@ -7,6 +7,7 @@ import Prescription from "@/models/Prescription";
 import Appointment from "@/models/Appointment";
 import Medication from "@/models/Medication";
 import UserModel from "@/models/User";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /**
  * GET /api/prescriptions
@@ -98,6 +99,11 @@ export async function GET(req: Request) {
  * Création d'une ordonnance après consultation par le médecin (uniquement médecins approuvés).
  */
 export async function POST(req: Request) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

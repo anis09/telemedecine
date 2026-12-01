@@ -16,6 +16,7 @@ import {
 import { getScheduleOf, slotsForDate } from "@/lib/schedule";
 import Notification from "@/models/Notification";
 import { emitBroadcast, emitToUser } from "@/lib/realtime";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type Body = {
   date?: string;
@@ -72,6 +73,11 @@ async function updateAppointment(req: Request, { params }: Ctx, deleting = false
   const auth = await requireUser(req, ["PATIENT", "DOCTOR"]);
   if (auth.error) return auth.error;
   const { user } = auth;
+
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
 
   // Si l'utilisateur agit en tant que médecin, il doit être approuvé.
   if (user.role === "DOCTOR") {

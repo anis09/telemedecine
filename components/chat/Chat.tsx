@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ChatConversation, ChatMessage, Notification } from "./types";
+import { apiFetch } from "@/lib/api";
 
 interface ChatProps {
   userRole: "PATIENT" | "DOCTOR" | "ADMIN";
@@ -55,7 +56,7 @@ export function Chat({ userRole, userId, userName }: ChatProps) {
 
   const fetchConversations = async () => {
     try {
-      const res = await fetch("/api/chat/conversations");
+      const res = await apiFetch("/api/chat/conversations");
       const data = await res.json();
       if (data.conversations) {
         setConversations(data.conversations);
@@ -68,12 +69,12 @@ export function Chat({ userRole, userId, userName }: ChatProps) {
   const fetchMessages = async (conversationId: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/chat/conversations/${conversationId}/messages`);
+      const res = await apiFetch(`/api/chat/conversations/${conversationId}/messages`);
       const data = await res.json();
       if (data.messages) {
         setMessages(data.messages);
         // Mark as read
-        await fetch(`/api/chat/conversations/${conversationId}/read`, { method: "POST" });
+        await apiFetch(`/api/chat/conversations/${conversationId}/read`, { method: "POST" });
         // Update local unread count
         setConversations((prev) =>
           prev.map((c) =>
@@ -91,8 +92,8 @@ export function Chat({ userRole, userId, userName }: ChatProps) {
   const fetchNotifications = async () => {
     try {
       const [notifRes, unreadRes] = await Promise.all([
-        fetch("/api/chat/notifications?limit=10"),
-        fetch("/api/chat/notifications?unreadOnly=true&limit=100"),
+        apiFetch("/api/chat/notifications?limit=10"),
+        apiFetch("/api/chat/notifications?unreadOnly=true&limit=100"),
       ]);
       const notifData = await notifRes.json();
       const unreadData = await unreadRes.json();
@@ -147,9 +148,8 @@ export function Chat({ userRole, userId, userName }: ChatProps) {
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/chat/conversations/${selectedConversation.id}/messages`, {
+      const res = await apiFetch(`/api/chat/conversations/${selectedConversation.id}/messages`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content, type: "TEXT" }),
       });
       const data = await res.json();
@@ -165,9 +165,8 @@ export function Chat({ userRole, userId, userName }: ChatProps) {
 
   const handleCreateConversation = async (targetUserId: string, appointmentId?: string) => {
     try {
-      const res = await fetch("/api/chat/conversations", {
+      const res = await apiFetch("/api/chat/conversations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetUserId, appointmentId }),
       });
       const data = await res.json();
@@ -181,13 +180,13 @@ export function Chat({ userRole, userId, userName }: ChatProps) {
   };
 
   const handleMarkNotificationRead = async (notificationId: string) => {
-    await fetch(`/api/chat/notifications/${notificationId}/read`, { method: "POST" });
+    await apiFetch(`/api/chat/notifications/${notificationId}/read`, { method: "POST" });
     setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n)));
     setUnreadCount((prev) => Math.max(0, prev - 1));
   };
 
   const handleMarkAllNotificationsRead = async () => {
-    await fetch("/api/chat/notifications/read-all", { method: "POST" });
+    await apiFetch("/api/chat/notifications/read-all", { method: "POST" });
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnreadCount(0);
   };

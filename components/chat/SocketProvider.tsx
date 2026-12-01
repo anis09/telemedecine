@@ -70,6 +70,15 @@ interface IncomingCall {
   expiresAt: string;
 }
 
+interface PendingMessage {
+  conversationId: string;
+  content: string;
+  type: "TEXT" | "FILE";
+  clientMessageId: string;
+  resolve: (value: Message) => void;
+  reject: (reason?: Error) => void;
+}
+
 interface SocketContextType {
   socket: Socket | null;
   isConnected: boolean;
@@ -106,9 +115,12 @@ export function SocketProvider({ children, user }: { children: ReactNode; user: 
   const [isConnected, setIsConnected] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
   const [typingUsers, setTypingUsers] = useState<Map<string, TypingUser[]>>(new Map());
-  
+
+  // Dedicated ref holding the active Socket.IO instance. This is the source of
+  // truth for the socket; React state (socket) is only derived for consumers.
+  const socketRef = useRef<Socket | null>(null);
   const isAuthenticated = !!user.id;
-  
+
   const messageCallbacks = useRef<Set<(message: Message) => void>>(new Set());
   const conversationUpdateCallbacks = useRef<Set<(data: Partial<Conversation> & { conversationId: string }) => void>>(new Set());
   const typingStartCallbacks = useRef<Set<(data: { conversationId: string; userId: string; userName: string }) => void>>(new Set());
@@ -124,31 +136,94 @@ export function SocketProvider({ children, user }: { children: ReactNode; user: 
   const callEndedCallbacks = useRef<Set<(data: { callId: string }) => void>>(new Set());
   const availabilityUpdateCallbacks = useRef<Set<(data: { doctorId: string; date: string; time: string; state: "AVAILABLE" | "BOOKED" }) => void>>(new Set());
 
+  // File d'attente des messages envoyés alors que le socket est déconnecté.
+  const pendingMessages = useRef<Map<string, PendingMessage>>(new Map());
+
+  const flushPending = useCallback(() => {
+    const sock = socketRef.current;
+    if (!sock) return;
+    const queue = Array.from(pendingMessages.current.values());
+    pendingMessages.current.clear();
+    for (const pending of queue) {
+      sock.emit("message:send", {
+        conversationId: pending.conversationId,
+        content: pending.content,
+        type: pending.type,
+        clientMessageId: pending.clientMessageId,
+      }, (result: { ok: boolean; message?: Message; error?: string }) => {
+        if (result?.ok && result.message) pending.resolve(result.message);
+        else pending.reject(new Error(result?.error || "Impossible d'envoyer le message."));
+      });
+    }
+  }, []);
+
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      const sock = socketRef.current;
+      if (sock) {
+        socketRef.current = null;
+        sock.removeAllListeners();
+        sock.close();
+      }
+      // Wrap in setTimeout to avoid setState-in-effect during effect execution.
+      setTimeout(() => {
+        setSocket(null);
+        setIsConnected(false);
+        setOnlineUsers(new Set());
+        pendingMessages.current.clear();
+      }, 0);
+      return;
+    }
+
+    // Only create a new socket if there isn't already one owned by this effect.
+    if (socketRef.current) return;
 
     const newSocket = io(process.env.NEXT_PUBLIC_APP_URL || undefined, {
       withCredentials: true,
       transports: ["websocket", "polling"],
       autoConnect: true,
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 10000,
     });
+
+    socketRef.current = newSocket;
+
+    // Expose the socket to consumers once it is created.
+    setSocket(newSocket);
 
     newSocket.on("connect", () => {
       console.log("SocketProvider: Connected");
-      setSocket(newSocket);
       setIsConnected(true);
+      flushPending();
     });
 
     newSocket.on("disconnect", (reason) => {
       console.log("SocketProvider: Disconnected:", reason);
       setIsConnected(false);
       setOnlineUsers(new Set());
+      // socketRef.current is intentionally NOT nulled here: Socket.IO may be
+      // in the middle of an automatic reconnection. Nullling it would cause
+      // the effect to create a duplicate socket on the next render.
+    });
+
+    newSocket.on("reconnecting", (attemptNumber) => {
+      console.log(`SocketProvider: Reconnecting (attempt ${attemptNumber})`);
+      setIsConnected(false);
+    });
+
+    newSocket.on("reconnect_failed", () => {
+      console.error("SocketProvider: Reconnection failed after max attempts");
+      setIsConnected(false);
+      socketRef.current = null;
+      setTimeout(() => setSocket(null), 0);
     });
 
     newSocket.on("connect_error", (error) => {
       console.error("SocketProvider: Connection error:", error.message, error.data);
       setIsConnected(false);
-      setOnlineUsers(new Set());
     });
 
     newSocket.on("presence:error", (error: { message: string }) => {
@@ -236,53 +311,65 @@ export function SocketProvider({ children, user }: { children: ReactNode; user: 
     });
 
     return () => {
-      newSocket.close();
-      setIsConnected(false);
-      setOnlineUsers(new Set());
-      setSocket((current) => current === newSocket ? null : current);
+      const sock = socketRef.current;
+      if (sock) {
+        socketRef.current = null;
+        sock.removeAllListeners();
+        sock.close();
+      }
+      setTimeout(() => {
+        setSocket(null);
+        setIsConnected(false);
+        setOnlineUsers(new Set());
+      }, 0);
     };
-  }, [user.id, isAuthenticated]);
+  }, [user.id, isAuthenticated, flushPending]);
 
   const joinConversation = useCallback((conversationId: string) => {
-    socket?.emit("conversation:join", conversationId);
-  }, [socket]);
+    socketRef.current?.emit("conversation:join", conversationId);
+  }, []);
 
   const leaveConversation = useCallback((conversationId: string) => {
-    socket?.emit("conversation:leave", conversationId);
-  }, [socket]);
+    socketRef.current?.emit("conversation:leave", conversationId);
+  }, []);
 
   const sendMessage = useCallback((conversationId: string, content: string, type: "TEXT" | "FILE", clientMessageId: string) => {
     return new Promise<Message>((resolve, reject) => {
-      if (!socket?.connected) {
-        reject(new Error("La connexion temps réel est indisponible."));
-        return;
+      const sock = socketRef.current;
+      if (sock?.connected) {
+        sock.emit("message:send", { conversationId, content, type, clientMessageId }, (result: { ok: boolean; message?: Message; error?: string }) => {
+          if (result?.ok && result.message) resolve(result.message);
+          else reject(new Error(result?.error || "Impossible d'envoyer le message."));
+        });
+      } else {
+        // Mettre en file d'attente pour envoi à la reconnexion.
+        pendingMessages.current.set(clientMessageId, { conversationId, content, type, clientMessageId, resolve, reject });
+        if (!isConnected) {
+          reject(new Error("La connexion temps réel est indisponible. Le message sera envoyé à la reconnexion."));
+        }
       }
-      socket.emit("message:send", { conversationId, content, type, clientMessageId }, (result: { ok: boolean; message?: Message; error?: string }) => {
-        if (result?.ok && result.message) resolve(result.message);
-        else reject(new Error(result?.error || "Impossible d'envoyer le message."));
-      });
     });
-  }, [socket]);
+  }, [isConnected]);
 
   const markDelivered = useCallback((messageId: string) => {
-    socket?.emit("message:delivered", { messageId });
-  }, [socket]);
+    socketRef.current?.emit("message:delivered", { messageId });
+  }, []);
 
   const markAsRead = useCallback((conversationId: string) => {
-    socket?.emit("message:read", { conversationId });
-  }, [socket]);
+    socketRef.current?.emit("message:read", { conversationId });
+  }, []);
 
   const startTyping = useCallback((conversationId: string) => {
-    socket?.emit("typing:start", { conversationId });
-  }, [socket]);
+    socketRef.current?.emit("typing:start", { conversationId });
+  }, []);
 
   const stopTyping = useCallback((conversationId: string) => {
-    socket?.emit("typing:stop", { conversationId });
-  }, [socket]);
+    socketRef.current?.emit("typing:stop", { conversationId });
+  }, []);
 
   const markNotificationRead = useCallback((notificationId: string) => {
-    socket?.emit("notification:read", { notificationId });
-  }, [socket]);
+    socketRef.current?.emit("notification:read", { notificationId });
+  }, []);
 
   const onMessage = useCallback((callback: (message: Message) => void) => {
     messageCallbacks.current.add(callback);
@@ -389,8 +476,6 @@ export function SocketProvider({ children, user }: { children: ReactNode; user: 
 export function useSocket() {
   const context = useContext(SocketContext);
   if (!context) {
-    // Return a default context for components that can work without real-time socket
-    // (e.g., NotificationBell on non-chat pages which uses API polling)
     const defaultContext: SocketContextType = {
       socket: null,
       isConnected: false,

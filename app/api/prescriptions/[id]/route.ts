@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { requireApprovedDoctor } from "@/lib/doctor-auth";
 import { fail, json, serverError } from "@/lib/http";
 import Prescription from "@/models/Prescription";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -71,6 +72,11 @@ export async function GET(req: Request, context: RouteContext) {
 
 /** DELETE /api/prescriptions/[id] - Annuler une ordonnance (médecin approuvé uniquement). */
 export async function DELETE(req: Request, context: RouteContext) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

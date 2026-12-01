@@ -7,10 +7,36 @@ const USER = process.env.MAILTRAP_USER || "";
 const PASS = process.env.MAILTRAP_PASS || "";
 const FROM = process.env.MAILTRAP_FROM || "RDV Santé <noreply@rdv-sante.local>";
 
+const IS_PROD = process.env.NODE_ENV === "production";
+
+/**
+ * Valide la configuration SMTP en production.
+ * Lève une erreur si les identifiants sont manquants pour éviter l'envoi silencieux en mode démo.
+ */
+function validateSmtpConfig(): void {
+  if (!IS_PROD) return;
+  if (!USER || !PASS) {
+    throw new Error(
+      "[mailer] Configuration SMTP manquante en production : MAILTRAP_USER et MAILTRAP_PASS sont requis."
+    );
+  }
+  if (!HOST || !PORT) {
+    throw new Error(
+      "[mailer] Configuration SMTP manquante en production : MAILTRAP_HOST et MAILTRAP_PORT sont requis."
+    );
+  }
+}
+
+// Valider au chargement du module en production
+if (IS_PROD) {
+  validateSmtpConfig();
+}
+
 let transporter: Transporter | null = null;
 
 function getTransporter(): Transporter {
   if (transporter) return transporter;
+  validateSmtpConfig();
   transporter = nodemailer.createTransport({
     host: HOST,
     port: PORT,
@@ -31,7 +57,12 @@ export type MailOptions = {
 export async function sendMail({ to, subject, html, text }: MailOptions): Promise<boolean> {
   const from = FROM;
   if (!USER || !PASS) {
-    // Mode démo : on affiche dans la console pour ne pas casser le développement.
+    // Mode démo uniquement en dehors de la production : en production,
+    // l'absence de configuration SMTP est une erreur de configuration.
+    if (IS_PROD) {
+      console.error("[mailer] Configuration SMTP manquante en production.");
+      return false;
+    }
     console.log("[mailer] Configuration Mailtrap absente — e-mail simulaire :");
     console.log(`  To: ${to}`);
     console.log(`  Subject: ${subject}`);

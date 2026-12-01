@@ -4,6 +4,7 @@ import DoctorProfile from "@/models/DoctorProfile";
 import { connectDB } from "@/lib/mongodb";
 import { requireApprovedDoctor } from "@/lib/doctor-auth";
 import { fail, json, serverError } from "@/lib/http";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /** Récupérer le profil du médecin connecté (uniquement médecins approuvés). */
 export async function GET(req: Request) {
@@ -30,6 +31,11 @@ export async function GET(req: Request) {
 
 /** Modifier le profil médecin existant (uniquement médecins approuvés). */
 export async function PUT(req: NextRequest) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

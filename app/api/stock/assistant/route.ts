@@ -4,6 +4,7 @@ import { fail, json, serverError } from "@/lib/http";
 import StockItem from "@/models/StockItem";
 import StockMovement from "@/models/StockMovement";
 import Medication from "@/models/Medication";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 function formatDateFR(date: Date | string | null | undefined): string {
   if (!date) return "Non renseignée";
@@ -28,6 +29,11 @@ function normalize(text: string): string {
  * Chatbot assistant intelligent pour le stock médical du médecin (approuvé uniquement).
  */
 export async function POST(req: Request) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

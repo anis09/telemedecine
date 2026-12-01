@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import { requireUser } from "@/lib/auth";
 import { fail, json, serverError } from "@/lib/http";
 import { Types } from "mongoose";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type VerificationStatus = "PENDING" | "APPROVED" | "REJECTED" | "NEEDS_CORRECTION";
 
@@ -12,6 +13,11 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req, ["ADMIN"]);
   if (auth.error) return auth.error;
   const { user } = auth;

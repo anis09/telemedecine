@@ -28,7 +28,7 @@ export const AI_AUTHOR = { id: "assistant-ia", name: "Assistant IA" } as const;
  */
 export function cleanText(value: unknown): string {
   if (typeof value !== "string") return "";
-  // eslint-disable-next-line no-control-regex
+   
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
 }
 

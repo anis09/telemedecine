@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Executable modernization task plan for Rdv-Sante.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-upgrade-typescript-7",
+      "description": "Assess TypeScript 7 readiness and upgrade when supported",
+      "reason": "The assessment identifies TypeScript 7 as a major migration target, and the user explicitly requested readiness and upgrade planning.",
+      "requirements": "Addresses the assessment issue: the TypeScript migration scan identified TypeScript 7 as a major migration target. Verify stable release status and compatibility with the current Next.js, React, test, lint, and build toolchain. If supported, upgrade the compiler and resolve migration diagnostics; if not, deliver a concrete readiness result and keep adoption gated rather than forcing an unsupported compiler. Preserve Node.js 22 runtime behavior and verify build and tests.",
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "002-update-compatible-dependencies",
+      "description": "Apply compatible non-major dependency updates",
+      "reason": "The assessment identifies package update groups and a React 19 compatibility review; these updates should be handled separately from the TypeScript major migration.",
+      "requirements": "Addresses the assessment recommendations for compatible updates to React/React DOM, ESLint and eslint-config-next alignment, Tailwind packages, Mongoose, Nodemailer, fake-indexeddb, MongoDB Memory Server, Vitest, and relevant type packages. Update the lockfile consistently, preserve the current supported Node.js runtime, and defer unrelated major upgrades to separately verified work.",
+      "dependencies": [
+        "001-upgrade-typescript-7"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "003-resolve-lint-quality-gate",
+      "description": "Resolve repository-wide lint errors and warnings",
+      "reason": "Lint is the reported quality-gate blocker, with 84 errors and 33 warnings.",
+      "requirements": "Addresses the assessment issue: npm run lint reports 117 findings, including explicit any usage and hook/set-state patterns. Fix actionable lint errors and warnings, reduce unsafe typing and correct React hook/state usage without disabling valid rules or changing unrelated behavior. Retain focused tests for any behavior changes.",
+      "dependencies": [
+        "002-update-compatible-dependencies"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "004-stabilize-build-and-test-configuration",
+      "description": "Make runtime-dependent routes and test configuration intentional",
+      "reason": "The assessment reports request-dependent API routes interrupting prerender assumptions and a Vitest ESM configuration warning.",
+      "requirements": "Addresses the assessment diagnostics for /api/auth/me, /api/chat/admin/targets, and /api/chat/notifications, and the Vitest configuration warning for an ESM TypeScript config under CommonJS-like resolution. Confirm the routes' intended dynamic behavior, make build configuration explicit where required, and remove or deliberately document the test-runner warning. Verify production build and test execution.",
+      "dependencies": [
+        "003-resolve-lint-quality-gate"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "005-validate-production-configuration",
+      "description": "Validate production configuration safely at startup",
+      "reason": "The assessment identifies missing fail-fast validation for production runtime settings.",
+      "requirements": "Addresses the assessment issue: MongoDB, JWT, SMTP/Mailtrap, public URL, Jitsi, and Gemini settings need deployment-safe validation. Define required versus optional settings, fail fast with actionable messages that never print secret values, provide a safe example environment template and configuration documentation, and document secret rotation without placing credentials in source control.",
+      "dependencies": [
+        "004-stabilize-build-and-test-configuration"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "006-define-realtime-hosting-and-auth",
+      "description": "Make Socket.IO authentication and hosting behavior production-ready",
+      "reason": "The custom server requires persistent WebSocket-capable hosting, while the assessment identifies cookie, CORS, proxy, and scaling constraints.",
+      "requirements": "Addresses the assessment findings for the custom Socket.IO server, cookie/CORS-dependent authentication, cross-site behavior, spoofable forwarded client IPs, and horizontal scaling. Specify and verify allowed origins, authenticated connection behavior, trusted-proxy rules, WebSocket/proxy support, and a tested single-instance or multi-instance topology. Document when sticky routing or an external Socket.IO adapter is required; do not introduce an unauthenticated fallback.",
+      "dependencies": [
+        "005-validate-production-configuration"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "007-persist-forum-and-resolve-offline-conflicts",
+      "description": "Provide shared forum persistence with safe offline synchronization",
+      "reason": "The assessment finds forum questions and replies held in IndexedDB without a shared MongoDB source of truth.",
+      "requirements": "Addresses the assessment issue: forum content is held in IndexedDB and the sync path does not create shared MongoDB persistence. Make the server-backed store authoritative while supporting offline drafts and retry-safe synchronization. Use optimistic concurrency; preserve both server and local versions on conflict and expose a user-resolution path rather than silently overwriting. Define behavior for duplicate/retried submissions, schema upgrades, and safe PWA caching that does not expose authenticated or sensitive responses. Add focused persistence and conflict tests.",
+      "dependencies": [
+        "006-define-realtime-hosting-and-auth"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "008-preserve-medication-and-stock-history",
+      "description": "Preserve historical prescription and stock-movement records",
+      "reason": "The assessment flags medication deletion and stock deletion as areas where historical records must be safeguarded.",
+      "requirements": "Addresses the assessment issue: medication and stock deletion can affect prescription and stock-movement history. Define retirement/archive behavior so historical prescriptions, audit context, and stock movements remain available and consistent. Prevent destructive removal where referenced history exists, and verify API and UI behavior with focused tests.",
+      "dependencies": [
+        "007-persist-forum-and-resolve-offline-conflicts"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "009-add-health-and-operational-diagnostics",
+      "description": "Add health checks and production operational signals",
+      "reason": "The assessment finds no health/readiness endpoint or deployment-ready operational diagnostics.",
+      "requirements": "Addresses the assessment opportunities for health/readiness endpoints, structured logs, request correlation, and metrics. Add liveness and readiness behavior that reflects the custom server and required database dependencies without leaking credentials or personal data. Ensure the container and deployment smoke checks can consume the readiness signal and document operational interpretation.",
+      "dependencies": [
+        "008-preserve-medication-and-stock-history"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "010-add-authenticated-browser-flow-coverage",
+      "description": "Verify authenticated patient, doctor, and administrator browser flows",
+      "reason": "The assessment finds no broad authenticated browser-flow suite; current coverage is primarily unit and API integration tests.",
+      "requirements": "Addresses the assessment issue: authenticated browser-flow coverage is missing. Add repeatable browser-level scenarios for representative patient, doctor, and administrator sign-in and core appointment/forum workflows, including authorization boundaries and logout/session behavior. Use dedicated synthetic test identities and non-production data; make test setup deterministic and avoid external production services. Include a production-like startup smoke scenario for the custom server and readiness endpoint.",
+      "dependencies": [
+        "009-add-health-and-operational-diagnostics"
+      ],
+      "skills": [
+        {
+          "name": "typescript-runtime-validation",
+          "location": "builtin"
+        }
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "011-revalidate-and-remediate-dependency-cves",
+      "description": "Refresh the dependency audit and remediate confirmed advisories",
+      "reason": "The current assessment omitted a security-domain scan, while the earlier workspace plan records historical npm audit findings that require revalidation.",
+      "requirements": "Re-run dependency vulnerability checks against the updated lockfile. Treat earlier findings (including the recorded critical/high advisories) as unverified until reproduced; remediate confirmed findings with compatible patched versions where possible, record any accepted residual risk, and rerun build and tests. Limit this task to dependency vulnerability validation/remediation; it is not a comprehensive application security audit.",
+      "dependencies": [
+        "010-add-authenticated-browser-flow-coverage"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "containerization",
+      "id": "012-package-custom-server-container",
+      "description": "Build a production container for the persistent custom server",
+      "reason": "The assessment reports absent deployment packaging and warns that standard stateless/serverless hosting or next start alone will not preserve real-time behavior.",
+      "requirements": "Package the application to run its supported custom Node.js server in production. Preserve Socket.IO/WebSocket behavior, apply production-safe configuration, expose the readiness check, and document required runtime settings. Add image-level checks for startup and readiness, and ensure the image does not include local secrets or development-only artifacts.",
+      "dockerfilePath": "Dockerfile (to be created)",
+      "dependencies": [
+        "011-revalidate-and-remediate-dependency-cves"
+      ]
+    },
+    {
+      "type": "infrastructure",
+      "id": "013-create-persistent-hosting-iac",
+      "description": "Create IaC for a persistent WebSocket-capable Azure deployment",
+      "reason": "The user requested IaC and the assessment identifies missing Azure deployment definitions; the hosting target remains subject to confirmation.",
+      "requirements": "Create reviewable, parameterized infrastructure templates for a persistent container host that supports the custom Node.js server and WebSockets. Azure Container Apps may be used as the candidate default, subject to confirming host, region, networking, MongoDB connectivity, scaling, and secret-management requirements. Include health probes and environment-specific configuration references. Do not provision resources or embed subscription IDs, resource IDs, or secrets.",
+      "dependencies": [
+        "012-package-custom-server-container"
+      ],
+      "iacType": "bicep",
+      "provision": false,
+      "skills": [
+        {
+          "name": "infrastructure-bicep-generation",
+          "location": "builtin"
+        }
+      ]
+    },
+    {
+      "type": "transform",
+      "id": "014-add-ci-cd-and-deployment-smoke-gates",
+      "description": "Automate quality gates and gated deployment smoke tests",
+      "reason": "The assessment reports no CI workflow and the user explicitly requested CI/CD and deployment smoke testing.",
+      "requirements": "Add a CI/CD workflow that runs lint, unit/API tests, production build, authenticated browser tests, dependency audit, and container build. Provide an approval/environment-gated staging deployment path that uses the generated IaC and external secret configuration, then checks server startup, readiness, HTTP behavior, and Socket.IO/WebSocket connectivity. Keep production deployment and resource provisioning disabled unless the target environment is explicitly configured and approved; publish actionable failure output without secrets.",
+      "dependencies": [
+        "013-create-persistent-hosting-iac"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "rdv-sante-modernization-20261201",
+    "projectName": "Rdv-Sante",
+    "language": "typescript",
+    "createdAt": "2026-12-01T16:19:16+01:00",
+    "version": "1.0"
+  }
+}

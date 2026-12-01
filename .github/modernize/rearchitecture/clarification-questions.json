@@ -1,0 +1,668 @@
+{
+  "schema": "clarification-questions/v1",
+  "generated_at": "2026-12-01T15:30:21Z",
+  "user_input": "Execute the generated modernization plan at C:\\Users\\21652\\rdv-sante-main\\.github\\modernize\\plan.md. Implement every task in C:\\Users\\21652\\rdv-sante-main, preserve existing features, run relevant tests/build/lint/typecheck. IaC/hosting provisioning remains disabled unless concrete target configuration is confirmed. classification: brownfield rewrite; target framework Next.js 16 / React 19 / TypeScript, in-place; existing custom Node.js/Socket.IO server and MongoDB. project_facts: 26716 LOC, 8 top-level modules, JavaScript/TypeScript, Next.js App Router, custom server, MongoDB/Mongoose. feasibility_override: Hosting target and region are unconfirmed; provisioning is explicitly disabled. The plan already defines preserve existing features and externalized secrets.",
+  "title": "Next.js 16 / React 19 Modernization",
+  "assessment_snapshot": {
+    "intro": "The brownfield rewrite targets an in-place modernization of a Next.js application with an existing Node.js/Socket.IO backend and MongoDB:",
+    "bullets": [
+      "26,716 LOC across 8 top-level modules",
+      "Next.js App Router and JavaScript/TypeScript code",
+      "Existing custom Node.js/Socket.IO server and MongoDB/Mongoose persistence",
+      "In-place execution of the generated plan; hosting/IaC provisioning disabled until configuration is confirmed"
+    ]
+  },
+  "proposed_outcome": "Modernize the application in place to Next.js 16, React 19, and TypeScript while preserving existing user journeys, APIs, real-time behavior, and MongoDB data, with secrets externalized and no hosting or IaC provisioning.",
+  "scope": [
+    "frontend",
+    "backend",
+    "generic"
+  ],
+  "status": "answered",
+  "questions": [
+    {
+      "id": "F1",
+      "kit": "frontend",
+      "field": "target.framework",
+      "title": "Target frontend framework",
+      "question": "Which target frontend framework and version should the rewrite use?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Next.js 16 / React 19 / TypeScript",
+      "default": null,
+      "prefilled": true,
+      "prefilled_value": "Next.js 16 / React 19 / TypeScript",
+      "answer": {
+        "value": "Next.js 16 / React 19 / TypeScript",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Next.js 16 / React 19 / TypeScript",
+          "label": "Next.js 16 / React 19 / TypeScript"
+        },
+        {
+          "value": "Next.js 15 / React 19 / TypeScript",
+          "label": "Next.js 15 / React 19 / TypeScript"
+        },
+        {
+          "value": "Other",
+          "label": "Other"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F2",
+      "kit": "frontend",
+      "field": "target.component_library",
+      "title": "Component library",
+      "question": "What target component or UI library should the modernized frontend use?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Preserve existing UI patterns",
+      "default": null,
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "MUI",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Preserve existing UI patterns",
+          "label": "Preserve existing UI patterns"
+        },
+        {
+          "value": "shadcn/ui",
+          "label": "shadcn/ui"
+        },
+        {
+          "value": "MUI",
+          "label": "Material UI"
+        },
+        {
+          "value": "Radix UI",
+          "label": "Radix UI"
+        },
+        {
+          "value": "Custom CSS/Tailwind",
+          "label": "Custom CSS/Tailwind"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F3",
+      "kit": "frontend",
+      "field": "visual.screenshots",
+      "title": "Visual reference",
+      "question": "Where are screenshots, recordings, or live URLs for the current UI?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": null,
+      "default": null,
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": null,
+        "source": "skipped"
+      },
+      "depends_on": null,
+      "type": "text"
+    },
+    {
+      "id": "F4",
+      "kit": "frontend",
+      "field": "visual.design_system",
+      "title": "Design system source",
+      "question": "What design system or design-token source should guide the rewrite?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Preserve existing components and styles",
+      "default": "match existing pixel-by-pixel using extracted CSS custom properties",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Create a new design system",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "match existing pixel-by-pixel using extracted CSS custom properties",
+          "label": "Match existing UI exactly using extracted CSS/custom properties"
+        },
+        {
+          "value": "Preserve existing components and styles",
+          "label": "Preserve existing components and styles"
+        },
+        {
+          "value": "Create a new design system",
+          "label": "Create a new design system"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F5",
+      "kit": "frontend",
+      "field": "compliance.accessibility",
+      "title": "Accessibility target",
+      "question": "Which accessibility standard should the modernized frontend target?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "WCAG 2.1 AA",
+      "default": "WCAG 2.1 AA",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "WCAG 2.1 AA",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "WCAG 2.1 AA",
+          "label": "WCAG 2.1 AA"
+        },
+        {
+          "value": "WCAG 2.2 AA",
+          "label": "WCAG 2.2 AA"
+        },
+        {
+          "value": "None / not required",
+          "label": "None / not required"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F6",
+      "kit": "frontend",
+      "field": "compatibility.browsers",
+      "title": "Browser compatibility",
+      "question": "Which browser and runtime targets must be supported?",
+      "importance": "recommended",
+      "impact": 3,
+      "recommended": "Modern evergreen",
+      "default": "modern evergreen (Chrome, Firefox, Safari, Edge — latest 2 major versions)",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Modern evergreen",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Modern evergreen",
+          "label": "Modern evergreen: latest 2 major versions of Chrome, Firefox, Safari, and Edge"
+        },
+        {
+          "value": "Mobile and desktop evergreen",
+          "label": "Mobile and desktop evergreen browsers"
+        },
+        {
+          "value": "Chrome only",
+          "label": "Chrome only"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F7",
+      "kit": "frontend",
+      "field": "responsive.breakpoints",
+      "title": "Responsive strategy",
+      "question": "What responsive or adaptive layout strategy should be used?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "Match current layout exactly",
+      "default": "mobile-first using existing breakpoints detected from codebase",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Match current layout exactly",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Mobile-first using existing breakpoints",
+          "label": "Mobile-first using existing breakpoints"
+        },
+        {
+          "value": "Match current layout exactly",
+          "label": "Match current layout exactly"
+        },
+        {
+          "value": "Desktop-only",
+          "label": "Desktop-only"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F8",
+      "kit": "frontend",
+      "field": "i18n.locales",
+      "title": "Internationalization locales",
+      "question": "Which locales are in scope?",
+      "importance": "optional",
+      "impact": 2,
+      "recommended": "Preserve current locales",
+      "default": "preserve current locales; keep existing i18n library if present",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Preserve current locales",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Preserve current locales",
+          "label": "Preserve current locales"
+        },
+        {
+          "value": "None",
+          "label": "No internationalization"
+        },
+        {
+          "value": "English only",
+          "label": "English only"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F9",
+      "kit": "frontend",
+      "field": "state_mgmt.preference",
+      "title": "State management",
+      "question": "What client-side state management preference should the rewrite use?",
+      "importance": "optional",
+      "impact": 3,
+      "recommended": "Preserve existing pattern",
+      "default": "preserve existing pattern if identifiable; otherwise recommend minimal (component state + server-state library)",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Preserve existing pattern",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Preserve existing pattern",
+          "label": "Preserve existing pattern"
+        },
+        {
+          "value": "Component state plus server-state library",
+          "label": "Component state plus React Query/SWR"
+        },
+        {
+          "value": "No separate state library",
+          "label": "No separate state library"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "F10",
+      "kit": "frontend",
+      "field": "routing.preference",
+      "title": "Routing strategy",
+      "question": "Which routing library or strategy should the rewrite use?",
+      "importance": "optional",
+      "impact": 3,
+      "recommended": "Next.js App Router",
+      "default": "use the de-facto router for the chosen target framework",
+      "prefilled": true,
+      "prefilled_value": "Next.js App Router",
+      "answer": {
+        "value": "Next.js App Router",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Next.js App Router",
+          "label": "Next.js App Router"
+        },
+        {
+          "value": "Next.js Pages Router",
+          "label": "Next.js Pages Router"
+        },
+        {
+          "value": "Match existing routes exactly",
+          "label": "Match existing routes exactly"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B1",
+      "kit": "backend",
+      "field": "target.framework",
+      "title": "Target backend framework",
+      "question": "Which target backend framework and version should run the server and Socket.IO integration?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Preserve custom Node.js/Socket.IO server",
+      "default": null,
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Preserve custom Node.js/Socket.IO server",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Preserve custom Node.js/Socket.IO server",
+          "label": "Preserve the existing custom Node.js/Socket.IO server"
+        },
+        {
+          "value": "Next.js server-side runtime",
+          "label": "Migrate to Next.js server-side runtime"
+        },
+        {
+          "value": "NestJS",
+          "label": "NestJS"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B2",
+      "kit": "backend",
+      "field": "api.contract_preservation",
+      "title": "API contract policy",
+      "question": "Must existing REST, Socket.IO, payload, route, and status-code contracts remain unchanged?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "must preserve",
+      "default": "must preserve",
+      "prefilled": true,
+      "prefilled_value": "must preserve",
+      "answer": {
+        "value": "must preserve",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "must preserve",
+          "label": "Must preserve all existing contracts unchanged"
+        },
+        {
+          "value": "can break with versioning",
+          "label": "Can break with versioning/deprecation"
+        },
+        {
+          "value": "can break",
+          "label": "Can break with no compatibility requirement"
+        },
+        {
+          "value": "partial",
+          "label": "Preserve only a named partial set"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B3",
+      "kit": "backend",
+      "field": "data.migration_strategy",
+      "title": "Data migration strategy",
+      "question": "How should MongoDB/Mongoose data be migrated or preserved?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "in-place",
+      "default": "TBD / assess in research phase",
+      "prefilled": true,
+      "prefilled_value": "in-place",
+      "answer": {
+        "value": "in-place",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "in-place",
+          "label": "Keep MongoDB in place and migrate implementation as needed"
+        },
+        {
+          "value": "dual-write",
+          "label": "Dual-write across schemas or deployments"
+        },
+        {
+          "value": "new schema",
+          "label": "Create a new schema and migrate data"
+        },
+        {
+          "value": "no migration",
+          "label": "Database stays untouched"
+        },
+        {
+          "value": "TBD",
+          "label": "Defer to assessment/research phase"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B4",
+      "kit": "backend",
+      "field": "auth.framework",
+      "title": "Authentication framework",
+      "question": "What authentication and authorization mechanism must the rewrite preserve or adopt?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "Preserve existing auth mechanism",
+      "default": "preserve existing auth mechanism; detect from codebase",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Preserve existing auth mechanism",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Preserve existing auth mechanism",
+          "label": "Detect and preserve the existing mechanism"
+        },
+        {
+          "value": "JWT",
+          "label": "JWT"
+        },
+        {
+          "value": "Auth0",
+          "label": "Auth0"
+        },
+        {
+          "value": "Azure AD / Entra ID",
+          "label": "Azure AD / Entra ID"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B5",
+      "kit": "backend",
+      "field": "nfr.sla",
+      "title": "Service level targets",
+      "question": "What latency, throughput, availability, or other SLA targets must the migration meet?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": null,
+      "default": "match current production baseline; no regression",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "match current production baseline; no regression",
+        "source": "default"
+      },
+      "depends_on": null,
+      "type": "text"
+    },
+    {
+      "id": "G1",
+      "kit": "generic",
+      "field": "success.definition",
+      "title": "Definition of done",
+      "question": "What outcome defines successful completion?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Feature parity with preserved existing behavior",
+      "default": "feature parity with the current system; all existing user-facing behaviors preserved",
+      "prefilled": true,
+      "prefilled_value": "Feature parity with preserved existing behavior",
+      "answer": {
+        "value": "Feature parity with preserved existing behavior",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Feature parity with preserved existing behavior",
+          "label": "Feature parity with existing user-facing behaviors preserved"
+        },
+        {
+          "value": "Zero regressions in smoke test suite",
+          "label": "Zero regressions in smoke tests"
+        },
+        {
+          "value": "All existing tests pass",
+          "label": "All existing tests pass"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G2",
+      "kit": "generic",
+      "field": "out_of_scope",
+      "title": "Out-of-scope boundaries",
+      "question": "Which components or behaviors must not be changed?",
+      "importance": "recommended",
+      "impact": 3,
+      "recommended": null,
+      "default": "no explicit exclusions; agent will infer from project structure",
+      "prefilled": true,
+      "prefilled_value": "IaC and hosting provisioning are out of scope until concrete target configuration is confirmed",
+      "answer": {
+        "value": "IaC and hosting provisioning are out of scope until concrete target configuration is confirmed",
+        "source": "user"
+      },
+      "depends_on": null,
+      "type": "text"
+    },
+    {
+      "id": "G3",
+      "kit": "generic",
+      "field": "existing_tests.posture",
+      "title": "Test suite policy",
+      "question": "What must be true of the existing test suite after migration?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "must pass",
+      "default": "must pass",
+      "prefilled": true,
+      "prefilled_value": "must pass",
+      "answer": {
+        "value": "must pass",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "must pass",
+          "label": "All existing tests must pass with zero regressions"
+        },
+        {
+          "value": "can rewrite",
+          "label": "Existing tests may be replaced with equivalent coverage"
+        },
+        {
+          "value": "ignore",
+          "label": "Existing tests are outdated; write new tests"
+        },
+        {
+          "value": "partial",
+          "label": "Only named test suites must pass"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G4",
+      "kit": "generic",
+      "field": "target.output_location",
+      "title": "Rewrite output location",
+      "question": "Where should the rewritten code be produced?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "in-place",
+      "default": "new sibling directory: <project-name>-new",
+      "prefilled": true,
+      "prefilled_value": "in-place",
+      "answer": {
+        "value": "in-place",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "in-place",
+          "label": "Modify the existing project in place"
+        },
+        {
+          "value": "<project-name>-new",
+          "label": "Create a sibling directory"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G5",
+      "kit": "generic",
+      "field": "constraints.additional",
+      "title": "Additional constraints",
+      "question": "Are there any other requirements, exclusions, dependencies, compliance rules, or operational constraints we should account for?",
+      "importance": "optional",
+      "impact": 3,
+      "recommended": null,
+      "default": "None beyond the decisions listed in this specification.",
+      "prefilled": true,
+      "prefilled_value": "None beyond the decisions listed in this specification.",
+      "answer": {
+        "value": "None beyond the decisions listed in this specification.",
+        "source": "user"
+      },
+      "depends_on": null,
+      "type": "text"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { useUser } from "@/lib/session";
 import { useSocket } from "./SocketProvider";
 import { ConversationList } from "./ConversationList";
 import { ChatWindow } from "./ChatWindow";
+import { apiFetch } from "@/lib/api";
 
 interface Conversation {
   id: string;
@@ -105,9 +106,8 @@ export function ChatApp() {
 
   const handleCreateConversation = async (targetUserId: string, appointmentId?: string) => {
     try {
-      const res = await fetch("/api/chat/conversations", {
+      const res = await apiFetch("/api/chat/conversations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetUserId, appointmentId }),
       });
       const data = await res.json();

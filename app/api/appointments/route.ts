@@ -10,6 +10,7 @@ import { isISODate, isTime, type NewAppointment } from "@/lib/appointments";
 import { getScheduleOf, slotsForDate } from "@/lib/schedule";
 import Notification from "@/models/Notification";
 import { emitBroadcast, emitToUser } from "@/lib/realtime";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /** Patient : ses rendez-vous. Médecin : ceux pris chez lui. */
 export async function GET(req: Request) {
@@ -30,6 +31,11 @@ export async function GET(req: Request) {
 
 /** Création : réservée au patient. */
 export async function POST(req: Request) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req, ["PATIENT"]);
   if (auth.error) return auth.error;
   const { user } = auth;

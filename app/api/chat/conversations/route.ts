@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getConversations, getOrCreateConversation } from "@/lib/chat/service";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,6 +28,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(request);
+  const csrf = csrfProtection(request, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   try {
     const user = await getCurrentUser(request);
     if (!user) {

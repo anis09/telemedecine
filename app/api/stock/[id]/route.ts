@@ -5,6 +5,7 @@ import { fail, json, serverError } from "@/lib/http";
 import StockItem from "@/models/StockItem";
 import StockMovement from "@/models/StockMovement";
 import { toStockItemDTO } from "@/lib/dto";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /** GET /api/stock/[id] */
 export async function GET(
@@ -40,6 +41,11 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;
@@ -152,6 +158,11 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

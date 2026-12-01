@@ -6,6 +6,7 @@ import { useUser } from "@/lib/session";
 import { useSocket } from "./SocketProvider";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { apiFetch } from "@/lib/api";
 
 interface Notification {
   id: string;
@@ -118,7 +119,7 @@ export function NotificationBell() {
 
   const handleMarkRead = async (id: string) => {
     try {
-      await fetch(`/api/chat/notifications/${id}/read`, { method: "POST" });
+      await apiFetch(`/api/chat/notifications/${id}/read`, { method: "POST" });
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch (error) {
@@ -128,7 +129,7 @@ export function NotificationBell() {
 
   const handleMarkAllRead = async () => {
     try {
-      await fetch("/api/chat/notifications/read-all", { method: "POST" });
+      await apiFetch("/api/chat/notifications/read-all", { method: "POST" });
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
     } catch (error) {

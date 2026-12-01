@@ -34,19 +34,25 @@ function FormContent({ segment, id }: { segment: RoleSegment; id: string | null 
   const titleRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
     if (!id) return;
+    cancelledRef.current = false;
     getQuestion(id).then((q) => {
+      if (cancelledRef.current) return;
       setExisting(q ?? null);
       setTitle(q?.title ?? "");
       setContent(q?.content ?? "");
       setPhoto(q?.photo ?? null);
     }).catch((err) => {
-      if (cancelled) return;
+      if (cancelledRef.current) return;
       setExisting(null);
       setError((err as Error).message || "La question n'a pas pu être chargée.");
     });
+    return () => {
+      cancelledRef.current = true;
+    };
   }, [id]);
 
   async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -212,6 +218,10 @@ function FormContent({ segment, id }: { segment: RoleSegment; id: string | null 
                   src={photo}
                   alt="Aperçu de la photo jointe"
                   className="max-h-48 w-full rounded-lg bg-slate-50 object-contain sm:w-48"
+                  onError={(e) => {
+                    e.currentTarget.closest("div")?.classList.add("border-red-200", "bg-red-50");
+                    setPhotoError("Cette photo n'a pas pu être affichée. Veuillez en ajouter une autre.");
+                  }}
                 />
                 <div className="flex flex-1 flex-col gap-2">
                   <p className="flex items-start gap-2 text-xs leading-relaxed text-violet-800">
@@ -232,7 +242,7 @@ function FormContent({ segment, id }: { segment: RoleSegment; id: string | null 
                   </div>
                 </div>
               </div>
-            ) : (
+) : (
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}

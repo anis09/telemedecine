@@ -11,6 +11,7 @@ import { getClientIp } from "@/lib/rate-limit";
 import { logAuthEvent } from "@/lib/audit";
 import Notification from "@/models/Notification";
 import { emitToUser } from "@/lib/realtime";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type Action = "APPROVE" | "REJECT" | "REQUEST_CORRECTION" | "SUSPEND" | "REINSTATE";
 
@@ -19,6 +20,11 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
   const adminUser = auth.user;

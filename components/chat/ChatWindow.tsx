@@ -6,6 +6,7 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
 import { TypingIndicator } from "./TypingIndicator";
 import { useCall } from "./CallProvider";
+import { apiFetch } from "@/lib/api";
 
 interface Conversation {
   id: string;
@@ -126,7 +127,7 @@ export function ChatWindow({ conversation, currentUser, onBack }: ChatWindowProp
   }), []);
 
   const markConversationRead = useCallback(async () => {
-    const response = await fetch(`/api/chat/conversations/${conversation.id}/read`, { method: "POST" });
+    const response = await apiFetch(`/api/chat/conversations/${conversation.id}/read`, { method: "POST" });
     if (!response.ok) {
       const data = await response.json();
       throw new Error(data.error || "Impossible de marquer les messages comme lus.");
@@ -263,9 +264,8 @@ export function ChatWindow({ conversation, currentUser, onBack }: ChatWindowProp
       optimisticMessage,
     ]);
     try {
-      const response = await fetch(`/api/chat/conversations/${conversation.id}/messages`, {
+      const response = await apiFetch(`/api/chat/conversations/${conversation.id}/messages`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: content.trim(), type, clientMessageId }),
       });
       const data = await response.json();

@@ -5,6 +5,7 @@ import { requireApprovedDoctor } from "@/lib/doctor-auth";
 import { fail, json, serverError } from "@/lib/http";
 import { ACTIVE_CODES } from "@/lib/appointments";
 import { getScheduleOf, slotsForDate, validateSchedule } from "@/lib/schedule";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /** Horaires de travail du médecin connecté (uniquement médecins approuvés). */
 export async function GET(req: Request) {
@@ -23,6 +24,11 @@ export async function GET(req: Request) {
 
 /** Enregistre les horaires (uniquement médecins approuvés). */
 export async function PUT(req: Request) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
 

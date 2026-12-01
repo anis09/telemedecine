@@ -35,10 +35,6 @@ export async function requireApprovedDoctor(
   }
 
   // 2. Le compte doit être actif (déjà vérifié par getCurrentUser via isActive: true)
-  const userActive = (user as { isActive?: boolean }).isActive !== false;
-  if (!userActive) {
-    return { error: fail(403, "Compte désactivé.") };
-  }
 
   // 3. Le rôle doit être DOCTOR (jamais confiance au frontend)
   if (user.role !== "DOCTOR") {
@@ -50,7 +46,7 @@ export async function requireApprovedDoctor(
 
     // 4. Le profil médecin doit exister
     const profile = await DoctorProfile.findOne({ userId: user.id })
-      .select("verificationStatus verified isActive")
+      .select("verificationStatus verified")
       .lean();
 
     if (!profile) {

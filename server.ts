@@ -5,6 +5,7 @@ import { Types } from "mongoose";
 import { Server as SocketIOServer, Socket } from "socket.io";
 import { verifyAccessToken } from "./lib/tokens";
 import { connectDB } from "./lib/mongodb";
+import mongoose from "mongoose";
 import User from "./models/User";
 import ChatConversation from "./models/ChatConversation";
 import ChatMessage from "./models/ChatMessage";
@@ -12,6 +13,7 @@ import Notification from "./models/Notification";
 import { ChatError, markMessagesAsRead, sendMessage } from "./lib/chat/service";
 import { setRealtimeServer } from "./lib/realtime";
 import { PresenceRegistry } from "./lib/realtime/presence";
+import { validateRuntimeConfig } from "./lib/runtime-config";
 
 const dev = process.env.NODE_ENV !== "production";
 const app = next({ dev });
@@ -24,6 +26,8 @@ interface AuthenticatedSocket extends Socket {
 }
 
 const presence = new PresenceRegistry();
+
+validateRuntimeConfig();
 
 function getCookie(cookieHeader: string | undefined, name: string): string | null {
   for (const pair of cookieHeader?.split(";") ?? []) {
@@ -120,7 +124,16 @@ app.prepare().then(() => {
 
   const io = new SocketIOServer(server, {
     cors: {
-      origin: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+      origin: (origin, callback) => {
+        const allowed = (process.env.ALLOWED_SOCKET_ORIGINS ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          process.env.APP_URL ||
+          "http://localhost:3000")
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean);
+        callback(null, !origin || allowed.includes(origin));
+      },
       methods: ["GET", "POST"],
       credentials: true,
     },
@@ -319,4 +332,33 @@ app.prepare().then(() => {
   server.listen(PORT, () => {
     console.log(`> Ready on http://localhost:${PORT} with Socket.io`);
   });
+
+  // Arrêt propre : fermer Socket.io, le serveur HTTP et MongoDB avant de quitter.
+  async function gracefulShutdown(signal: string) {
+    console.log(`\n${signal} reçu : arrêt propre du serveur...`);
+    try {
+      // 1. Arrêter d'accepter de nouvelles connexions Socket.IO
+      io.close();
+      console.log("  Socket.IO server fermé.");
+
+      // 2. Fermer le serveur HTTP
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      });
+      console.log("  Serveur HTTP fermé.");
+
+      // 3. Déconnecter MongoDB
+      await mongoose.disconnect();
+      console.log("  MongoDB déconnecté.");
+
+      console.log("  Arrêt propre terminé.");
+      process.exit(0);
+    } catch (error) {
+      console.error("Erreur lors de l'arrêt propre :", error);
+      process.exit(1);
+    }
+  }
+
+  process.on("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => void gracefulShutdown("SIGINT"));
 });

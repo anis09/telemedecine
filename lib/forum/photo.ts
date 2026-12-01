@@ -21,15 +21,21 @@ export function checkPhotoFile(file: File): string | null {
 
 /** Réduit l'image (côté le plus long : 1280 px) et la convertit en JPEG (data URL). */
 export async function compressPhoto(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("Cette image n'a pas pu être lue.");
-  });
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch (cause) {
+    throw new Error(`Impossible de lire l'image « ${file.name} » : ${cause instanceof Error ? cause.message : String(cause)}`);
+  }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Cette image n'a pas pu être lue.");
+  if (!ctx) {
+    bitmap.close();
+    throw new Error(`Impossible de lire l'image « ${file.name} » : contexte canvas indisponible.`);
+  }
   // Fond blanc : les zones transparentes (PNG) ne deviennent pas noires en JPEG.
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);

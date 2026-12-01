@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { clearSession, useSession } from "@/lib/session";
 import { SEGMENT_BY_ROLE, SPACE_LABEL, segmentFromPath, type RoleSegment } from "@/lib/roles";
+import { apiFetch } from "@/lib/api";
 import OnlineBadge from "./OnlineBadge";
 import InstallButton from "./InstallButton";
 import { useEffect, useState } from "react";
@@ -66,10 +67,15 @@ const MENUS: Record<RoleSegment, MenuItem[]> = {
     { label: "Notifications", href: "/medecin/notifications", icon: "🔔" },
   ],
   admin: [
-    { label: "Tableau de bord", href: "/admin", exact: true, icon: "▦" },
-    { label: "Gestion des médecins", href: "/admin/doctors", icon: "👨‍⚕️" },
-    { label: "Tous les feedbacks", href: "/admin/feedbacks", match: "/admin/feedbacks", icon: "✎" },
-    { label: "Messages", href: "/admin/chat", icon: "✉" },
+    { label: "Tableau de bord", href: "/admin/dashboard", exact: true, icon: "▦" },
+    { label: "Utilisateurs", href: "/admin/users", icon: "👥" },
+    { label: "Rendez-vous", href: "/admin/appointments", icon: "📅" },
+    { label: "Vérification médecins", href: "/admin/verification", icon: "✅" },
+    { label: "Profils médecins", href: "/admin/doctors", icon: "👨‍⚕️" },
+    { label: "Journaux d'activité", href: "/admin/activity-logs", icon: "📋" },
+    { label: "Annonces", href: "/admin/announcements", icon: "✉" },
+    { label: "Support & réclamations", href: "/admin/support", icon: "🎧" },
+    { label: "Messages", href: "/admin/chat", icon: "💬" },
     { label: "Notifications", href: "/admin/notifications", icon: "🔔" },
   ],
 };
@@ -150,7 +156,11 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={async () => {
-                await fetch("/api/auth/logout", { method: "POST" });
+                try {
+                  await apiFetch("/api/auth/logout", { method: "POST" });
+                } catch {
+                  // Ignorer l'échec CSRF/serveur : on déconnecte localement de toute façon.
+                }
                 clearSession();
                 router.replace("/login");
               }}
