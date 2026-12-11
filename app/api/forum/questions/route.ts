@@ -5,7 +5,7 @@ import { getForumSnapshot } from "@/lib/forum/server";
 
 /** Snapshot partagé des questions et réponses publiées du forum. */
 export async function GET(req: Request) {
-  const auth = await requireUser(req, ["PATIENT", "DOCTOR"]);
+  const auth = await requireUser(req, ["PATIENT", "DOCTOR", "ADMIN"]);
   if (auth.error) return auth.error;
 
   try {

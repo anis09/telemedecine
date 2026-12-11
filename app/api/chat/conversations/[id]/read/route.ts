@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { markMessagesAsRead } from "@/lib/chat/service";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(request);
+  const csrf = csrfProtection(request, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   try {
     const user = await getCurrentUser(request);
     if (!user) {

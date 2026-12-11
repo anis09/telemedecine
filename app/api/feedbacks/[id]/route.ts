@@ -14,6 +14,7 @@ import {
   canView,
   validate,
 } from "@/lib/feedbacks/rules";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -44,6 +45,11 @@ export async function GET(req: Request, { params }: Ctx) {
  * dépend du profil et de l'état du feedback.
  */
 export async function PUT(req: Request, { params }: Ctx) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req);
   if (auth.error) return auth.error;
   const { user } = auth;
@@ -133,6 +139,11 @@ export async function PUT(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req);
   if (auth.error) return auth.error;
   const { user } = auth;

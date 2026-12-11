@@ -7,9 +7,15 @@ import { connectDB } from "@/lib/mongodb";
 import RefreshTokenBlacklist from "@/models/RefreshTokenBlacklist";
 import { rateLimit, authRateLimiters } from "@/lib/rate-limit";
 import { logAuthEvent } from "@/lib/audit";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 /** Rafraîchit le token d'accès à partir du refresh token (avec rotation et détection de réutilisation). */
 export async function POST(req: NextRequest) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   // Rate limiting
   const rl = rateLimit(req, authRateLimiters.refresh, "refresh");
   if (!rl.allowed) return rl.response!;

@@ -62,6 +62,7 @@ export function JitsiCall({
   const domain = process.env.NEXT_PUBLIC_JITSI_DOMAIN || "meet.jit.si";
   const [status, setStatus] = useState("Connexion au service d'appel…");
   const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     onConnectedRef.current = onConnected;
@@ -80,6 +81,7 @@ export function JitsiCall({
     };
     const joined = () => {
       setStatus("Appel connecté");
+      setError("");
       onConnectedRef.current();
     };
     const mediaError = (kindLabel: string) => (event?: JitsiEvent) => {
@@ -97,37 +99,42 @@ export function JitsiCall({
       conferenceError,
     };
 
-    void loadJitsiApi(domain).then(() => {
-      if (cancelled) return;
-      if (!containerRef.current || !window.JitsiMeetExternalAPI) {
-        throw new Error("Impossible d'initialiser le service Jitsi.");
-      }
-      api = new window.JitsiMeetExternalAPI(domain, {
-        roomName,
-        parentNode: containerRef.current,
-        width: "100%",
-        height: "100%",
-        configOverwrite: {
-          prejoinConfig: { enabled: true },
-          startWithVideoMuted: kind === "VOICE",
-        },
-        interfaceConfigOverwrite: {
-          TOOLBAR_BUTTONS: ["microphone", "camera", "hangup"],
-        },
-        userInfo: { displayName },
+    const initialize = () => {
+      void loadJitsiApi(domain).then(() => {
+        if (cancelled) return;
+        if (!containerRef.current || !window.JitsiMeetExternalAPI) {
+          throw new Error("Impossible d'initialiser le service Jitsi.");
+        }
+        api = new window.JitsiMeetExternalAPI(domain, {
+          roomName,
+          parentNode: containerRef.current,
+          width: "100%",
+          height: "100%",
+          configOverwrite: {
+            prejoinConfig: { enabled: true },
+            startWithVideoMuted: kind === "VOICE",
+          },
+          interfaceConfigOverwrite: {
+            TOOLBAR_BUTTONS: ["microphone", "camera", "hangup"],
+          },
+          userInfo: { displayName },
+        });
+        api.addEventListener("videoConferenceJoined", handlers.joined);
+        api.addEventListener("videoConferenceLeft", handlers.finish);
+        api.addEventListener("readyToClose", handlers.finish);
+        api.addEventListener("micError", handlers.microphone);
+        api.addEventListener("cameraError", handlers.camera);
+        api.addEventListener("errorOccurred", handlers.conferenceError);
+      }).catch((loadError: unknown) => {
+        if (!cancelled) {
+          const msg = loadError instanceof Error ? loadError.message : "Impossible de charger le service d'appel.";
+          setError(msg);
+          setStatus("Appel indisponible");
+        }
       });
-      api.addEventListener("videoConferenceJoined", handlers.joined);
-      api.addEventListener("videoConferenceLeft", handlers.finish);
-      api.addEventListener("readyToClose", handlers.finish);
-      api.addEventListener("micError", handlers.microphone);
-      api.addEventListener("cameraError", handlers.camera);
-      api.addEventListener("errorOccurred", handlers.conferenceError);
-    }).catch((loadError: unknown) => {
-      if (!cancelled) {
-        setError(loadError instanceof Error ? loadError.message : "Impossible de charger le service d'appel.");
-        setStatus("Appel indisponible");
-      }
-    });
+    };
+
+    initialize();
 
     return () => {
       cancelled = true;
@@ -141,7 +148,13 @@ export function JitsiCall({
         api.dispose();
       }
     };
-  }, [displayName, domain, kind, roomName]);
+  }, [displayName, domain, kind, roomName, retryCount]);
+
+  const handleRetry = () => {
+    setError("");
+    setStatus("Connexion au service d'appel…");
+    setRetryCount((c) => c + 1);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -149,7 +162,18 @@ export function JitsiCall({
         <p aria-live="polite">{status}</p>
         {error && <p className="text-rose-300" role="alert">{error}</p>}
       </div>
-      <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-black" />
+      {error && (
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="text-xs underline text-blue-400 hover:text-blue-300"
+        >
+          Réessayer
+        </button>
+      )}
+      {!error && (
+        <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-black" />
+      )}
     </div>
   );
 }

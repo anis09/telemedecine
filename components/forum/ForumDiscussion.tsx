@@ -263,6 +263,10 @@ function QuestionContent({ segment }: { segment: RoleSegment }) {
                 src={q.photo}
                 alt={`Photo jointe à la question « ${q.title} »`}
                 className="max-h-[28rem] w-auto max-w-full rounded-xl border border-slate-200 bg-slate-50 object-contain"
+                onError={(e) => {
+                  e.currentTarget.className = "max-h-[28rem] w-auto max-w-full rounded-xl border border-red-200 bg-red-50 object-contain";
+                  e.currentTarget.alt = "Photo indisponible";
+                }}
               />
             </figure>
           )}

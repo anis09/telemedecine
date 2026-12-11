@@ -6,9 +6,16 @@ import { hashToken, getTokenExpiry, verifyAccessToken } from "@/lib/tokens";
 import RefreshTokenBlacklist from "@/models/RefreshTokenBlacklist";
 import { json, serverError } from "@/lib/http";
 import { logAuthEvent } from "@/lib/audit";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
+import { Types } from "mongoose";
 
 /** Déconnexion : supprime les cookies de session et blackliste le refresh token. */
 export async function POST(req: NextRequest) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   try {
     const refreshToken = getRefreshCookie(req);
     const accessToken = getAccessCookie(req);
@@ -33,6 +40,21 @@ export async function POST(req: NextRequest) {
 
       await RefreshTokenBlacklist.create({
         tokenHash,
+        userId: userId ? new Types.ObjectId(userId) : undefined,
+        expiresAt,
+        reason: "LOGOUT",
+      });
+    }
+
+    // Blacklister aussi le token d'accès pour invalider immédiatement la session
+    if (accessToken) {
+      await connectDB();
+      const accessHash = hashToken(accessToken);
+      const expiresAt = getTokenExpiry(accessToken) || new Date(Date.now() + 15 * 60 * 1000);
+
+      await RefreshTokenBlacklist.create({
+        tokenHash: accessHash,
+        userId: userId ? new Types.ObjectId(userId) : undefined,
         expiresAt,
         reason: "LOGOUT",
       });

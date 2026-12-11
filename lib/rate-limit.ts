@@ -1,9 +1,17 @@
-import { connectDB } from "@/lib/mongodb";
-
 interface RateLimitEntry {
   key: string;
   count: number;
   resetAt: Date;
+}
+
+/**
+ * Liste des proxys de confiance (CIDRs ou IPs), depuis TRUSTED_PROXY_IPS.
+ * Quand non configuré, les en-têtes forwarded sont ignorés (anti-spoofing).
+ */
+function getTrustedProxies(): string[] {
+  const raw = process.env.TRUSTED_PROXY_IPS;
+  if (!raw) return [];
+  return raw.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
 /**
@@ -80,14 +88,34 @@ export const authRateLimiters = {
 
 /**
  * Extrait l'IP du client depuis la requête.
+ * Ne fait confiance aux en-têtes forwarding (x-forwarded-for, x-real-ip)
+ * que si le serveur est derrière un proxy de confiance (TRUSTED_PROXY_IPS).
+ * Sans proxy configuré, ces en-têtes sont ignorés pour éviter le spoofing d'IP.
  */
 export function getClientIp(req: Request): string {
-  // Next.js headers
+  const trustedProxies = getTrustedProxies();
+
+  // L'IP de connexion directe est la dernière entrée de x-forwarded-for
+  // (le proxy directement connecté à nous l'ajoute à la fin de la chaîne).
+  // On ne fait confiance aux en-têtes forwarding que si l'IP de connexion
+  // directe figure dans la liste des proxys de confiance.
   const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
+  if (forwarded && trustedProxies.length > 0) {
+    const entries = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    const directIp = entries[entries.length - 1];
+    if (trustedProxies.includes(directIp)) {
+      return entries[0];
+    }
+  }
 
   const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp;
+  if (realIp && trustedProxies.length > 0) {
+    const entries = realIp.split(",").map((s) => s.trim()).filter(Boolean);
+    const directIp = entries[entries.length - 1];
+    if (trustedProxies.includes(directIp)) {
+      return entries[0];
+    }
+  }
 
   return "unknown";
 }

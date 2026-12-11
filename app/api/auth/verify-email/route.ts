@@ -5,10 +5,15 @@ import { fail, json, serverError } from "@/lib/http";
 import { signAccessToken, signRefreshToken } from "@/lib/tokens";
 import { setAuthCookies } from "@/lib/cookies";
 import { getClientIp } from "@/lib/rate-limit";
+import { rateLimit, authRateLimiters } from "@/lib/rate-limit";
 import { logAuthEvent } from "@/lib/audit";
 
 /** Vérification d'adresse e-mail via le token reçu par e-mail. */
 export async function POST(req: NextRequest) {
+  // Rate limiting
+  const rl = rateLimit(req, authRateLimiters.verifyEmail, "verify-email");
+  if (!rl.allowed) return rl.response!;
+
   const ip = getClientIp(req);
   const userAgent = req.headers.get("user-agent") || undefined;
 

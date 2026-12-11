@@ -7,6 +7,7 @@ import ForumPost from "@/models/ForumPost";
 import { canDeleteQuestion, canEditQuestion, cleanText, validateQuestion } from "@/lib/forum/rules";
 import { toForumQuestion, toForumReply } from "@/lib/forum/server";
 import type { QuestionInput } from "@/lib/forum/types";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type Ctx = { params: Promise<{ id: string }> };
 type Body = Partial<QuestionInput>;
@@ -44,6 +45,11 @@ export async function GET(req: Request, { params }: Ctx) {
 
 /** Idempotent create/update used by the offline outbox. */
 export async function PUT(req: Request, { params }: Ctx) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req, ["PATIENT", "DOCTOR"]);
   if (auth.error) return auth.error;
   const { user } = auth;
@@ -98,6 +104,31 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (post.isClosed || post.isLocked || doctorReply)
       return fail(409, "Cette question est clôturée et ne peut plus être modifiée.");
 
+    // Détection de conflit concurrentiel (If-Unmodified-Since)
+    const ifUnmodifiedSince = req.headers.get("if-unmodified-since");
+    if (ifUnmodifiedSince) {
+      const clientSince = new Date(ifUnmodifiedSince).getTime();
+      const serverUpdated = post.updatedAt ? post.updatedAt.getTime() : 0;
+      if (serverUpdated > clientSince) {
+        return json({
+          error: "CONFLICT",
+          message: "La question a été modifiée sur le serveur.",
+          serverVersion: {
+            title: post.title,
+            content: post.content,
+            photo: post.photo,
+            updatedAt: post.updatedAt,
+          },
+          localVersion: {
+            title: cleanText(input.title),
+            content: cleanText(input.content),
+            photo: input.photo,
+          },
+          resolutionRequired: true,
+        }, 409);
+      }
+    }
+
     const nextPhoto = input.photo === undefined ? post.photo : input.photo || undefined;
     const photoChanged = nextPhoto !== post.photo;
     post.title = cleanText(input.title);
@@ -124,6 +155,11 @@ export async function PUT(req: Request, { params }: Ctx) {
 
 /** Soft-delete a question and its replies so moderation history is retained. */
 export async function DELETE(req: Request, { params }: Ctx) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req, ["PATIENT", "DOCTOR"]);
   if (auth.error) return auth.error;
   const { user } = auth;

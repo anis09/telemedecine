@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/lib/session";
 import { useSocket } from "./SocketProvider";
+import { apiFetch } from "@/lib/api";
 
 type NotificationItem = {
   id: string;
@@ -84,7 +85,7 @@ export default function NotificationCenter() {
 
   const markRead = async (notification: NotificationItem) => {
     if (!notification.read) {
-      await fetch(`/api/chat/notifications/${notification.id}/read`, { method: "POST" });
+      await apiFetch(`/api/chat/notifications/${notification.id}/read`, { method: "POST" });
       setNotifications((previous) =>
         previous.map((item) => item.id === notification.id ? { ...item, read: true } : item),
       );
@@ -103,12 +104,12 @@ export default function NotificationCenter() {
   };
 
   const markAll = async () => {
-    await fetch("/api/chat/notifications/read-all", { method: "POST" });
+    await apiFetch("/api/chat/notifications/read-all", { method: "POST" });
     setNotifications((previous) => previous.map((item) => ({ ...item, read: true })));
   };
 
   const remove = async (notificationId: string) => {
-    const response = await fetch(`/api/chat/notifications/${notificationId}`, { method: "DELETE" });
+    const response = await apiFetch(`/api/chat/notifications/${notificationId}`, { method: "DELETE" });
     if (response.ok) setNotifications((previous) => previous.filter((item) => item.id !== notificationId));
   };
 

@@ -41,28 +41,33 @@ export async function getCurrentUser(req: Request): Promise<AuthUser | null> {
   const payload = verifyAccessToken(token);
   if (!payload) return null;
 
-  // Vérifier si le refresh token associé est blacklisté
-  const refreshToken = getRefreshCookie(req);
-  if (refreshToken) {
-    try {
-      await connectDB();
-      const { default: RefreshTokenBlacklist } = await import("@/models/RefreshTokenBlacklist");
-      const tokenHash = hashToken(refreshToken);
-      const blacklisted = await RefreshTokenBlacklist.findOne({ tokenHash }).lean();
-      if (blacklisted) return null;
-    } catch {
-      // Ignorer les erreurs de blacklist
-    }
-  }
-
   try {
     await connectDB();
+
+    // Vérifier si le token d'accès ou le refresh token associé est blacklisté
+    const accessToken = getAccessCookie(req);
+    const refreshToken = getRefreshCookie(req);
+    if (accessToken || refreshToken) {
+      const { default: RefreshTokenBlacklist } = await import("@/models/RefreshTokenBlacklist");
+      if (accessToken) {
+        const accessHash = hashToken(accessToken);
+        const accessBlacklisted = await RefreshTokenBlacklist.findOne({ tokenHash: accessHash }).lean();
+        if (accessBlacklisted) return null;
+      }
+      if (refreshToken) {
+        const refreshHash = hashToken(refreshToken);
+        const refreshBlacklisted = await RefreshTokenBlacklist.findOne({ tokenHash: refreshHash }).lean();
+        if (refreshBlacklisted) return null;
+      }
+    }
+
     const user = await UserModel.findOne({ _id: payload.sub, isActive: true })
       .select("name role")
       .lean();
     if (!user) return null;
     return { id: String(user._id), name: user.name, role: user.role };
   } catch {
+    // Fail-closed : en cas d'erreur DB ou blacklist, refuser l'accès
     return null;
   }
 }

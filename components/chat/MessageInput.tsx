@@ -16,7 +16,7 @@ export function MessageInput({ onSend, disabled, onTyping }: MessageInputProps) 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const sendingRef = useRef(false);
-  const retryMessageRef = useRef<{ content: string; id: string } | null>(null);
+  const pendingMessageRef = useRef<{ content: string; id: string } | null>(null);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -26,21 +26,40 @@ export function MessageInput({ onSend, disabled, onTyping }: MessageInputProps) 
     }
   }, [content]);
 
+  const handleRetry = async () => {
+    const pending = pendingMessageRef.current;
+    if (!pending) return;
+    setSendError("");
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      await onSend(pending.content, "TEXT", pending.id);
+      pendingMessageRef.current = null;
+      setContent("");
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : "Impossible d'envoyer le message.");
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() || disabled || sendingRef.current) return;
     const message = content.trim();
-    const retryMessage = retryMessageRef.current;
+    const retryMessage = pendingMessageRef.current;
     const clientMessageId = retryMessage?.content === message
       ? retryMessage.id
       : crypto.randomUUID();
-    retryMessageRef.current = { content: message, id: clientMessageId };
+    pendingMessageRef.current = { content: message, id: clientMessageId };
     sendingRef.current = true;
     setSending(true);
     setSendError("");
     try {
       await onSend(message, "TEXT", clientMessageId);
-      retryMessageRef.current = null;
+      pendingMessageRef.current = null;
       setContent("");
       if (textareaRef.current) textareaRef.current.style.height = "auto";
     } catch (error) {
@@ -154,7 +173,17 @@ export function MessageInput({ onSend, disabled, onTyping }: MessageInputProps) 
         {(sendError || sending) && (
           <div className="mt-2 px-1 text-xs" role={sendError ? "alert" : "status"}>
             {sendError ? (
-              <span className="text-red-600 dark:text-red-400">{sendError}</span>
+              <>
+                <span className="text-red-600 dark:text-red-400">{sendError}</span>
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  disabled={sending}
+                  className="ml-2 text-xs underline text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-400"
+                >
+                  Réessayer
+                </button>
+              </>
             ) : (
               <span className="text-gray-500 dark:text-gray-400">Envoi en cours…</span>
             )}

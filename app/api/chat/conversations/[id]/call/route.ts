@@ -7,6 +7,7 @@ import Notification from "@/models/Notification";
 import { connectDB } from "@/lib/mongodb";
 import { getCurrentUser } from "@/lib/auth";
 import { emitToUser } from "@/lib/realtime";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 const RING_TIMEOUT_MS = 60_000;
 const MAX_CALL_DURATION_MS = 8 * 60 * 60 * 1000;
@@ -15,6 +16,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(request);
+  const csrf = csrfProtection(request, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const user = await getCurrentUser(request);
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
@@ -136,6 +142,11 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(request);
+  const csrf = csrfProtection(request, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const user = await getCurrentUser(request);
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 

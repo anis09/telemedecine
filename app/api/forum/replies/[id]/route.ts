@@ -6,6 +6,7 @@ import ForumComment from "@/models/ForumComment";
 import ForumPost from "@/models/ForumPost";
 import { canDeleteReply, canEditReply, canReply, cleanText, validateReply } from "@/lib/forum/rules";
 import { toForumQuestion, toForumReply } from "@/lib/forum/server";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
 
 type Ctx = { params: Promise<{ id: string }> };
 type ReplyInput = { questionId?: unknown; content?: unknown };
@@ -16,6 +17,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Idempotent create/update used by the offline outbox. */
 export async function PUT(req: Request, { params }: Ctx) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req, ["PATIENT", "DOCTOR"]);
   if (auth.error) return auth.error;
   const { user } = auth;
@@ -34,6 +40,17 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (existing) {
       if (existing.status !== "PUBLISHED")
         return fail(404, "Réponse introuvable.");
+
+      // Détection de conflit concurrentiel (If-Unmodified-Since)
+      const ifUnmodifiedSince = req.headers.get("if-unmodified-since");
+      if (ifUnmodifiedSince) {
+        const clientSince = new Date(ifUnmodifiedSince).getTime();
+        const serverUpdated = existing.updatedAt ? existing.updatedAt.getTime() : 0;
+        if (serverUpdated > clientSince) {
+          return fail(409, "Conflit : la réponse a été modifiée par un autre appareil. Rechargez et réessayez.");
+        }
+      }
+
       const post = await ForumPost.findById(existing.postId).lean();
       if (!post || post.status !== "PUBLISHED")
         return fail(404, "Question introuvable.");
@@ -92,6 +109,11 @@ export async function PUT(req: Request, { params }: Ctx) {
 
 /** Soft-delete a reply so the discussion's moderation history remains intact. */
 export async function DELETE(req: Request, { params }: Ctx) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireUser(req, ["PATIENT", "DOCTOR"]);
   if (auth.error) return auth.error;
   const { user } = auth;

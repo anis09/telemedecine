@@ -5,6 +5,11 @@ import { fail, json, serverError } from "@/lib/http";
 import StockItem from "@/models/StockItem";
 import StockMovement from "@/models/StockMovement";
 import { toStockItemDTO } from "@/lib/dto";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
+import {
+  runMongoTransaction,
+  TransactionNotSupportedError,
+} from "@/lib/mongo-transactions";
 
 /** GET /api/stock/[id] */
 export async function GET(
@@ -40,6 +45,11 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;
@@ -50,10 +60,10 @@ export async function PATCH(
   try {
     const body = await req.json();
     await connectDB();
-
-    const stockItem = await StockItem.findOne({ _id: id, doctorId: user.id });
-    if (!stockItem) return fail(404, "Article de stock introuvable.");
-    if (stockItem.isActive === false) return fail(409, "Cet article de stock est archivé.");
+    return await runMongoTransaction(async (session) => {
+      const stockItem = await StockItem.findOne({ _id: id, doctorId: user.id }).session(session);
+      if (!stockItem) return fail(404, "Article de stock introuvable.");
+      if (stockItem.isActive === false) return fail(409, "Cet article de stock est archivé.");
 
     if (body.action) {
       const action = body.action as "IN" | "OUT" | "ADJUSTMENT" | "EXPIRED";
@@ -86,12 +96,11 @@ export async function PATCH(
           }
         }
       } else if (action === "ADJUSTMENT") {
-        const previousQty = stockItem.quantity;
         const newQty = Math.max(0, Number(body.movementQuantity) || 0);
         stockItem.quantity = newQty;
       }
 
-      await StockMovement.create({
+      await StockMovement.create([{
         stockItemId: stockItem._id,
         doctorId: user.id,
         type: action,
@@ -99,7 +108,7 @@ export async function PATCH(
         batchNumber: batchNum || undefined,
         reason: reason || (action === "IN" ? "Réapprovisionnement" : action === "OUT" ? "Utilisation" : action === "EXPIRED" ? "Produit périmé" : "Inventaire"),
         createdBy: user.id,
-      });
+      }], { session });
     }
 
     if (body.lowStockThreshold !== undefined) {
@@ -118,31 +127,44 @@ export async function PATCH(
       const newQty = Math.max(0, Number(body.quantity));
       const delta = newQty - stockItem.quantity;
       if (delta !== 0) {
-        await StockMovement.create({
+        await StockMovement.create([{
           stockItemId: stockItem._id,
           doctorId: user.id,
           type: "ADJUSTMENT",
           quantity: Math.abs(delta),
           reason: body.reason?.trim() || "Ajustement d'inventaire",
           createdBy: user.id,
-        });
+        }], { session });
       }
       stockItem.quantity = newQty;
     }
 
     if (Array.isArray(body.batches)) {
-      stockItem.batches = body.batches.map((b: any) => ({
+      stockItem.batches = body.batches.map((b: {
+        batchNumber?: unknown;
+        quantity?: unknown;
+        expiresAt?: unknown;
+      }) => ({
         batchNumber: String(b.batchNumber || "Lot").trim(),
         quantity: Math.max(0, Number(b.quantity) || 0),
-        expiresAt: b.expiresAt ? new Date(b.expiresAt) : undefined,
+        expiresAt:
+          typeof b.expiresAt === "string" ||
+          typeof b.expiresAt === "number" ||
+          b.expiresAt instanceof Date
+            ? new Date(b.expiresAt)
+            : undefined,
       }));
     }
 
-    await stockItem.save();
-    await stockItem.populate("medicationId");
+      await stockItem.save({ session });
+      await stockItem.populate("medicationId");
 
-    return json(toStockItemDTO(stockItem.toObject()));
+      return json(toStockItemDTO(stockItem.toObject()));
+    });
   } catch (e) {
+    if (e instanceof TransactionNotSupportedError) {
+      return fail(503, e.message);
+    }
     return serverError(e);
   }
 }
@@ -152,6 +174,11 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;

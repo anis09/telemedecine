@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiJson } from "@/lib/api";
-import { setSession } from "@/lib/session";
+import { setSession, useSession } from "@/lib/session";
 import type { Role } from "@/lib/feedbacks/types";
 
 type AuthResponse = {
@@ -18,24 +18,36 @@ type ApiError = Error & { status?: number };
 
 export default function LoginPage() {
   const router = useRouter();
+  const { user } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      const redirectPath = user.role === "ADMIN"
+        ? "/admin/dashboard"
+        : user.role === "DOCTOR"
+          ? "/medecin"
+          : "/patient";
+      router.replace(redirectPath);
+    }
+  }, [user, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      const user = await apiJson<AuthResponse>("/api/auth/login", {
+      const authUser = await apiJson<AuthResponse>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      setSession(user);
-      const redirectPath = user.role === "ADMIN"
+      setSession(authUser);
+      const redirectPath = authUser.role === "ADMIN"
         ? "/admin/dashboard"
-        : user.role === "DOCTOR"
+        : authUser.role === "DOCTOR"
           ? "/medecin"
           : "/patient";
       router.push(redirectPath);

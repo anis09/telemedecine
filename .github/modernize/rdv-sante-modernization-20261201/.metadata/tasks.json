@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tasks template for the Rdv-Sante modernization plan.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-upgrade-compatible-dependencies",
+      "description": "Apply compatible patch and minor dependency updates",
+      "reason": "The assessment identifies patch/minor updates and dependency versions that need alignment before larger toolchain migrations.",
+      "requirements": "Addresses the assessment recommendation to patch React and React DOM, eslint-config-next, Tailwind packages, fake-indexeddb, and Mongoose, and to evaluate the noted Nodemailer and MongoDB Memory Server minor updates. Update the lockfile consistently, preserve application behavior, and verify build and tests. Do not include the separately scoped major TypeScript, ESLint, Vitest, or Node type-definition migrations in this task.",
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "upgrade",
+      "id": "002-upgrade-major-development-toolchain",
+      "description": "Plan and complete the identified major toolchain migrations",
+      "reason": "The assessment flags these as breaking major upgrades that require compatibility work rather than routine package bumps.",
+      "requirements": "Addresses the assessment recommendation to migrate TypeScript to 7, ESLint to 10, Vitest to 5, and Node type definitions to 26 as an explicit major-upgrade phase. Apply compatibility/codemod work as needed, preserve supported Node.js 22 runtime behavior, and run regression tests and the production build after each migration checkpoint.",
+      "dependencies": [
+        "001-upgrade-compatible-dependencies"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "003-resolve-lint-and-react-patterns",
+      "description": "Resolve lint errors and modernize problematic React patterns",
+      "reason": "Lint currently blocks a clean CI gate, with errors concentrated in medication, prescription, stock, and related UI code.",
+      "requirements": "Addresses the assessment finding of 84 lint errors and React hook/set-state findings. Remove avoidable explicit any usage and unused code, correct effect/state patterns, and make the configured lint command pass without suppressing valid rules or changing unrelated behavior. Add or adjust focused tests for changed behavior.",
+      "dependencies": [
+        "002-upgrade-major-development-toolchain"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "004-harden-browser-and-realtime-security",
+      "description": "Close CSRF and real-time transport security gaps",
+      "reason": "The assessment cannot confirm end-to-end CSRF protection and identifies cookie, origin, proxy, and Socket.IO deployment risks.",
+      "requirements": "Addresses the assessment findings for CSRF client integration, Socket.IO authentication, CORS/origin restrictions, cookie behavior, proxy handling, and spoofable forwarded client IPs. Verify that every relevant mutation follows the established CSRF protection flow; enforce an explicit trusted-proxy policy for IP-based controls; restrict real-time connections to the intended authenticated same-origin deployment; and add focused tests for rejected and accepted requests/connections.",
+      "dependencies": [
+        "003-resolve-lint-and-react-patterns"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "005-validate-production-configuration",
+      "description": "Make production configuration and secret handling fail-safe",
+      "reason": "The assessment calls out missing fail-fast configuration validation and production secret-rotation procedures.",
+      "requirements": "Addresses the assessment findings for MongoDB, JWT, SMTP, public URL, and Jitsi configuration. Validate required production settings at startup with actionable non-secret errors; avoid logging secret values; document safe rotation and deployment configuration expectations; and inspect repository history for accidental credential exposure without copying secrets into the plan or source.",
+      "dependencies": [
+        "004-harden-browser-and-realtime-security"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "006-improve-offline-consistency-and-cache-coverage",
+      "description": "Define offline conflict behavior and complete key PWA cache coverage",
+      "reason": "Offline writes do not have a confirmed concurrent-edit conflict strategy, and the precache list omits important routes.",
+      "requirements": "Addresses the assessment findings for IndexedDB/forum synchronization and incomplete PWA precaching. Define and implement a deterministic conflict policy for concurrent offline edits, retain safe schema migration behavior, and cover the required offline routes/assets without caching authenticated or sensitive responses inappropriately. Verify synchronization and cache upgrade/cleanup behavior with focused tests.",
+      "dependencies": [
+        "005-validate-production-configuration"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "007-add-operational-readiness-and-ci-gates",
+      "description": "Add operational diagnostics and reliable CI validation gates",
+      "reason": "The assessment finds no cloud deployment evidence and recommends health endpoints, observability, and deployment-time smoke checks.",
+      "requirements": "Addresses the assessment findings for absent CI/deployment evidence, runtime-dependent route diagnostics, and missing health/readiness, structured logs, request correlation, metrics, and traces. Add suitable health/readiness behavior and operational signals for the custom Node server and Next.js routes; configure CI to run lint, tests, build, and an appropriate startup/smoke check; and investigate the reported prerender bailout messages for the affected routes so they are understood and intentionally handled.",
+      "dependencies": [
+        "006-improve-offline-consistency-and-cache-coverage"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "008-remediate-dependency-vulnerabilities",
+      "description": "Remediate dependency CVEs and verify the final dependency tree",
+      "reason": "The assessment reports nine npm audit vulnerabilities, including critical and high severity issues in transitive dependencies.",
+      "requirements": "Addresses the assessment security blocker for the critical cross-spawn command-injection advisory and high Socket.IO/Engine.IO denial-of-service advisory, along with the remaining moderate findings. Upgrade to patched compatible versions where available; document any unavoidable residual risk; and rerun dependency audit, build, and tests after the dependency tree is finalized. Do not claim a clean audit until verified.",
+      "dependencies": [
+        "007-add-operational-readiness-and-ci-gates"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "containerization",
+      "id": "009-package-persistent-custom-server",
+      "description": "Package the application for persistent Socket.IO-capable hosting",
+      "reason": "The assessment states that the custom server is required for real-time chat and that serverless or standard Next.js-only hosting can break it.",
+      "requirements": "Addresses the assessment findings for missing container/deployment packaging and the custom Socket.IO server's persistent-runtime requirements. Create a production container and deployment manifest that start the supported custom server, preserve WebSocket capability and required routing/session behavior, and use the health/readiness checks from the preceding task. Document constraints and topology considerations, including sticky routing or external Socket.IO requirements where applicable. Do not provision Azure resources or select a hosting service in this task.",
+      "dockerfilePath": "Dockerfile (to be created)",
+      "dependencies": [
+        "008-remediate-dependency-vulnerabilities"
+      ]
+    }
+  ],
+  "metadata": {
+    "planName": "rdv-sante-modernization-20261201",
+    "projectName": "Rdv-Sante",
+    "language": "typescript",
+    "createdAt": "2026-12-01T15:49:00+01:00",
+    "version": "1.0"
+  }
+}

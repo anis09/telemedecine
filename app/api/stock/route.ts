@@ -7,6 +7,11 @@ import StockMovement from "@/models/StockMovement";
 import Medication from "@/models/Medication";
 import { toStockItemDTO } from "@/lib/dto";
 import type { StockKpis } from "@/lib/stock/types";
+import { csrfProtection, getCsrfTokenFromCookie } from "@/lib/csrf";
+import {
+  runMongoTransaction,
+  TransactionNotSupportedError,
+} from "@/lib/mongo-transactions";
 
 /**
  * GET /api/stock
@@ -83,6 +88,11 @@ export async function GET(req: Request) {
  * Ajout d'un article au stock (médecin approuvé uniquement).
  */
 export async function POST(req: Request) {
+  // CSRF protection pour opération authentifiée et mutante
+  const sessionToken = getCsrfTokenFromCookie(req);
+  const csrf = csrfProtection(req, sessionToken);
+  if (!csrf.valid) return csrf.response!;
+
   const auth = await requireApprovedDoctor(req);
   if (auth.error) return auth.error;
   const { user } = auth;
@@ -99,104 +109,108 @@ export async function POST(req: Request) {
     const expiresAt = body.expiresAt ? new Date(body.expiresAt) : undefined;
 
     await connectDB();
-
-    if (!medicationId || !Types.ObjectId.isValid(medicationId)) {
-      if (!name || name.length < 2) {
-        return fail(400, "Veuillez sélectionner ou nommer un médicament / article.");
-      }
-
-      let med = await Medication.findOne({
-        name: { $regex: `^${name}$`, $options: "i" },
-      });
-
-      if (!med) {
-        med = await Medication.create({
-          name,
-          genericName: body.genericName?.trim() || undefined,
-          form: body.form || "OTHER",
-          dosage: body.dosage?.trim() || undefined,
-          category: body.category?.trim() || "Matériel médical",
-          manufacturer: body.manufacturer?.trim() || undefined,
-          createdBy: user.id,
-        });
-      }
-      medicationId = String(med._id);
-    }
-
-    let stockItem = await StockItem.findOne({
-      doctorId: user.id,
-      medicationId,
-    });
-
-    const initialBatch =
-      batchNumber && quantity > 0
-        ? [{ batchNumber, quantity, expiresAt }]
-        : [];
-
-    if (stockItem) {
-      stockItem.isActive = true;
-      stockItem.quantity += quantity;
-      if (location) stockItem.location = location;
-      if (unit) stockItem.unit = unit;
-      if (body.lowStockThreshold !== undefined) {
-        stockItem.lowStockThreshold = lowStockThreshold;
-      }
-
-      if (batchNumber && quantity > 0) {
-        const existingBatch = stockItem.batches.find(
-          (b) => b.batchNumber.toLowerCase() === batchNumber.toLowerCase()
-        );
-        if (existingBatch) {
-          existingBatch.quantity += quantity;
-          if (expiresAt) existingBatch.expiresAt = expiresAt;
-        } else {
-          stockItem.batches.push({ batchNumber, quantity, expiresAt });
+    return await runMongoTransaction(async (session) => {
+      if (!medicationId || !Types.ObjectId.isValid(medicationId)) {
+        if (!name || name.length < 2) {
+          return fail(400, "Veuillez sélectionner ou nommer un médicament / article.");
         }
+
+        let med = await Medication.findOne({
+          name: { $regex: `^${name}$`, $options: "i" },
+        }).session(session);
+
+        if (!med) {
+          [med] = await Medication.create([{
+            name,
+            genericName: body.genericName?.trim() || undefined,
+            form: body.form || "OTHER",
+            dosage: body.dosage?.trim() || undefined,
+            category: body.category?.trim() || "Matériel médical",
+            manufacturer: body.manufacturer?.trim() || undefined,
+            createdBy: user.id,
+          }], { session });
+        }
+        medicationId = String(med._id);
       }
 
-      await stockItem.save();
+      let stockItem = await StockItem.findOne({
+        doctorId: user.id,
+        medicationId,
+      }).session(session);
+
+      const initialBatch =
+        batchNumber && quantity > 0
+          ? [{ batchNumber, quantity, expiresAt }]
+          : [];
+
+      if (stockItem) {
+        stockItem.isActive = true;
+        stockItem.quantity += quantity;
+        if (location) stockItem.location = location;
+        if (unit) stockItem.unit = unit;
+        if (body.lowStockThreshold !== undefined) {
+          stockItem.lowStockThreshold = lowStockThreshold;
+        }
+
+        if (batchNumber && quantity > 0) {
+          const existingBatch = stockItem.batches.find(
+            (b) => b.batchNumber.toLowerCase() === batchNumber.toLowerCase()
+          );
+          if (existingBatch) {
+            existingBatch.quantity += quantity;
+            if (expiresAt) existingBatch.expiresAt = expiresAt;
+          } else {
+            stockItem.batches.push({ batchNumber, quantity, expiresAt });
+          }
+        }
+
+        await stockItem.save({ session });
+
+        if (quantity > 0) {
+          await StockMovement.create([{
+            stockItemId: stockItem._id,
+            doctorId: user.id,
+            type: "IN",
+            quantity,
+            batchNumber: batchNumber || undefined,
+            reason: body.reason?.trim() || "Réapprovisionnement",
+            createdBy: user.id,
+          }], { session });
+        }
+
+        await stockItem.populate("medicationId");
+        return json(toStockItemDTO(stockItem.toObject()), 200);
+      }
+
+      [stockItem] = await StockItem.create([{
+        doctorId: user.id,
+        medicationId,
+        quantity,
+        lowStockThreshold,
+        unit,
+        location,
+        batches: initialBatch,
+      }], { session });
 
       if (quantity > 0) {
-        await StockMovement.create({
+        await StockMovement.create([{
           stockItemId: stockItem._id,
           doctorId: user.id,
           type: "IN",
           quantity,
           batchNumber: batchNumber || undefined,
-          reason: body.reason?.trim() || "Réapprovisionnement",
+          reason: "Stock initial",
           createdBy: user.id,
-        });
+        }], { session });
       }
 
       await stockItem.populate("medicationId");
-      return json(toStockItemDTO(stockItem.toObject()), 200);
-    }
-
-    stockItem = await StockItem.create({
-      doctorId: user.id,
-      medicationId,
-      quantity,
-      lowStockThreshold,
-      unit,
-      location,
-      batches: initialBatch,
+      return json(toStockItemDTO(stockItem.toObject()), 201);
     });
-
-    if (quantity > 0) {
-      await StockMovement.create({
-        stockItemId: stockItem._id,
-        doctorId: user.id,
-        type: "IN",
-        quantity,
-        batchNumber: batchNumber || undefined,
-        reason: "Stock initial",
-        createdBy: user.id,
-      });
-    }
-
-    await stockItem.populate("medicationId");
-    return json(toStockItemDTO(stockItem.toObject()), 201);
   } catch (e) {
+    if (e instanceof TransactionNotSupportedError) {
+      return fail(503, e.message);
+    }
     return serverError(e);
   }
 }
